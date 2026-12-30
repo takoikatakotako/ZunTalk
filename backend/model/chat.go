@@ -9,7 +9,7 @@ type Message struct {
 // ChatRequest represents a chat completion request
 type ChatRequest struct {
 	Messages  []Message `json:"messages"`
-	Model     string    `json:"model"`
+	Model     string    `json:"model"` // 後方互換のため受け取るが無視する
 	MaxTokens int       `json:"maxTokens"`
 }
 

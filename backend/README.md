@@ -127,8 +127,7 @@ curl -X POST http://localhost:8080/api/chat \
         "role": "user",
         "content": "こんにちは！"
       }
-    ],
-    "model": "gpt-4o-mini"
+    ]
   }'
 ```
 

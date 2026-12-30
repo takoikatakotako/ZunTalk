@@ -11,7 +11,6 @@ class OpenAITextGenerationRepository: TextGenerationRepository {
 
         let requestBody = LambdaChatRequest(
             messages: inputs,
-            model: "gpt-4o-mini",
             maxTokens: 500
         )
 

@@ -46,7 +46,7 @@
 #### バックエンド
 - **フレームワーク**: Echo v4
 - **実行環境**: AWS Lambda (Lambda Web Adapter)
-- **AI**: OpenAI API (gpt-4o-mini/gpt-4o)
+- **AI**: OpenAI API (gpt-6-luna)
 
 #### インフラ
 - **IaC**: Terraform
@@ -58,7 +58,7 @@
 
 ### 1. AI会話生成
 - OpenAI APIで自然な応答を生成
-- モデル選択可能（gpt-4o-mini/gpt-4o）
+- モデルはサーバー側で固定（gpt-6-luna）
 - コンテキストを保持した会話
 
 ### 2. 音声合成

@@ -13,6 +13,10 @@ import (
 	"github.com/takoikatakotako/ZunTalk/backend/model"
 )
 
+// chatModel は使用するモデル。公開済みアプリは廃止予定の gpt-4o-mini を固定で送ってくるため、
+// リクエストの model は使わずサーバー側で決める（高額モデルの指定も防ぐ）。
+const chatModel = "gpt-6-luna"
+
 const (
 	retryMax     = 3
 	retryWaitMin = 1 * time.Second
@@ -40,10 +44,11 @@ func NewOpenAIService(apiKey string) *OpenAIService {
 }
 
 type openAIRequest struct {
-	Model       string          `json:"model"`
-	Messages    []model.Message `json:"messages"`
-	MaxTokens   int             `json:"max_tokens,omitempty"`
-	Temperature float64         `json:"temperature,omitempty"`
+	Model               string          `json:"model"`
+	Messages            []model.Message `json:"messages"`
+	MaxCompletionTokens int             `json:"max_completion_tokens,omitempty"`
+	ReasoningEffort     string          `json:"reasoning_effort"`
+	Temperature         float64         `json:"temperature,omitempty"`
 }
 
 type openAIResponse struct {
@@ -57,11 +62,6 @@ type openAIResponse struct {
 
 func (s *OpenAIService) CreateChatCompletion(req *model.ChatRequest) (*model.ChatResponse, error) {
 	// デフォルト値の設定
-	modelName := req.Model
-	if modelName == "" {
-		modelName = "gpt-4o-mini"
-	}
-
 	maxTokens := req.MaxTokens
 	if maxTokens == 0 {
 		maxTokens = 500
@@ -69,10 +69,12 @@ func (s *OpenAIService) CreateChatCompletion(req *model.ChatRequest) (*model.Cha
 
 	// OpenAI APIリクエストの構築
 	openAIReq := openAIRequest{
-		Model:       modelName,
-		Messages:    req.Messages,
-		MaxTokens:   maxTokens,
-		Temperature: 0.7,
+		Model:               chatModel,
+		Messages:            req.Messages,
+		MaxCompletionTokens: maxTokens,
+		// 音声会話の応答速度を優先して推論を切る。temperature は none のときだけ指定できる。
+		ReasoningEffort: "none",
+		Temperature:     0.7,
 	}
 
 	jsonData, err := json.Marshal(openAIReq)

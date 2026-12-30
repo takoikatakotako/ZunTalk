@@ -6,7 +6,7 @@
 
 **ZunTalk**はずんだもん（キャラクター）とユーザーが音声で会話できるiOSアプリです。
 
-- **AI会話**: OpenAI API（gpt-4o-mini/gpt-4o）で応答生成
+- **AI会話**: OpenAI API（gpt-6-luna、サーバー側で固定）で応答生成
 - **音声合成**: VOICEVOX Coreでテキストを音声に変換
 - **音声認識**: iOS SpeechFrameworkでユーザー音声を認識
 - **バックエンド**: AWS Lambda + Go（Echo）でサーバーレス実行
@@ -146,7 +146,6 @@ open ios/ZunTalk.xcodeproj
     {"role": "system", "content": "あなたはずんだもんです..."},
     {"role": "user", "content": "こんにちは！"}
   ],
-  "model": "gpt-4o-mini",
   "maxTokens": 500
 }
 ```
