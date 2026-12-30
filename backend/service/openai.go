@@ -49,16 +49,17 @@ func NewOpenAIService(apiKey string) *OpenAIService {
 	}
 }
 
-// bufferingTransport は応答本文を読み切ってから返す。
+// bufferingTransport は 200 OK の応答本文を読み切ってから返す。
 // ヘッダー受信後に本文が止まった場合も1試行の失敗として扱い、再試行の対象にする。
+// それ以外は、ステータスと Retry-After を再試行処理で使うためそのまま返す。
 type bufferingTransport struct {
 	base http.RoundTripper
 }
 
 func (t *bufferingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := t.base.RoundTrip(req)
-	if err != nil {
-		return nil, err
+	if err != nil || resp.StatusCode != http.StatusOK {
+		return resp, err
 	}
 	defer resp.Body.Close()
 

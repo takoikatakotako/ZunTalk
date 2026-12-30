@@ -221,6 +221,33 @@ func TestCreateChatCompletion_RetryOnBodyTimeout(t *testing.T) {
 	}
 }
 
+// 429 の本文が止まっても、Retry-After に従って待つ（通常の間隔で再送しない）。
+func TestCreateChatCompletion_KeepsRetryAfterWhenBodyStalls(t *testing.T) {
+	var callCount atomic.Int32
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		callCount.Add(1)
+		w.Header().Set("Retry-After", "60")
+		w.WriteHeader(http.StatusTooManyRequests)
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	svc := newTestService(server.URL)
+	svc.timeout = time.Second
+	svc.retryClient.HTTPClient.Timeout = 100 * time.Millisecond
+	svc.retryClient.RetryWaitMin = time.Millisecond
+
+	_, err := svc.CreateChatCompletion(context.Background(), newTestRequest())
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
+	}
+	if callCount.Load() != 1 {
+		t.Errorf("expected 1 call, got %d", callCount.Load())
+	}
+}
+
 // 再試行の待機中でも、全体の期限でエラーを返す。
 func TestCreateChatCompletion_StopsAtTimeout(t *testing.T) {
 	var callCount atomic.Int32
