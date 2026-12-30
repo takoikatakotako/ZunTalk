@@ -9,7 +9,6 @@ locals {
   dispatch_audience = "${local.agent_name}-dispatch"
   required_services = [
     "run.googleapis.com",
-    "aiplatform.googleapis.com",
     "artifactregistry.googleapis.com",
     "secretmanager.googleapis.com",
     "iamcredentials.googleapis.com",
@@ -42,13 +41,6 @@ module "agent_runtime_service_account" {
   display_name = "ZunTalk Agent ${local.environment} Cloud Run runtime"
 
   depends_on = [module.project_services]
-}
-
-# TODO: OpenAI 版イメージへの切り替えが済んだら削除する（旧イメージが Vertex AI を使うため残している）
-resource "google_project_iam_member" "agent_runtime_vertex" {
-  project = var.project_id
-  role    = "roles/aiplatform.user"
-  member  = "serviceAccount:${module.agent_runtime_service_account.email}"
 }
 
 # 電話予約・端末トークンを Firestore に保存するため
@@ -231,7 +223,6 @@ module "agent_cloud_run" {
     module.agent_api_key,
     module.agent_apns_key,
     module.agent_openai_key,
-    google_project_iam_member.agent_runtime_vertex,
     google_project_iam_member.agent_runtime_datastore,
   ]
 }
