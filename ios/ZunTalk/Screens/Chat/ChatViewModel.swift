@@ -57,7 +57,7 @@ class ChatViewModel: NSObject, ObservableObject {
 
     func onAppear() {
         guard messages.isEmpty else { return }
-        AnalyticsManager.logChatStarted()
+        AnalyticsManager.log(.chatStarted)
         generateInitialGreeting()
     }
 
@@ -70,7 +70,7 @@ class ChatViewModel: NSObject, ObservableObject {
         chatMessages.append(ChatMessage(role: .user, content: text))
 
         let userMessageCount = messages.filter { $0.role == .user }.count
-        AnalyticsManager.logMessageSent(messageCount: userMessageCount)
+        AnalyticsManager.log(.messageSent(messageCount: userMessageCount))
 
         isLoading = true
 

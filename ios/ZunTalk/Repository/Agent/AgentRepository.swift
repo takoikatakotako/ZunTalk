@@ -106,6 +106,11 @@ struct AgentRunResult {
     let emotion: String?
     let plan: [AgentPlanStep]
     let results: [AgentStepResult]
+
+    /// カレンダーを実際に読めたか（計画されても、アクセス拒否などで失敗した場合は含めない）。
+    var usedCalendar: Bool {
+        results.contains { $0.capability == AgentCapability.calendar.rawValue && $0.error == nil }
+    }
 }
 
 enum AgentError: Error, LocalizedError {

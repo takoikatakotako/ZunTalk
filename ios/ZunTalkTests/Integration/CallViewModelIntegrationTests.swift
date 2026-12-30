@@ -72,6 +72,7 @@ struct CallViewModelIntegrationTests {
 // MARK: - Mock Repository
 
 private class MockTextGenerationRepository: TextGenerationRepository {
+    let modelType = AIModelType.freeServer
     func generateResponse(inputs: [ChatMessage]) async throws -> String {
         return "モックレスポンス"
     }

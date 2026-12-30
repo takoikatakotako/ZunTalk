@@ -81,19 +81,23 @@ final class AgentViewModel: NSObject, ObservableObject {
         messages.append(DisplayMessage(role: .user, content: text))
         isLoading = true
         expression = .thinking
+        AnalyticsManager.log(.agentMessageSent)
 
         Task {
             do {
                 let result = try await agentRepository.run(message: text)
+                AnalyticsManager.log(.agentResponded(usedCalendar: result.usedCalendar))
                 let reply = result.reply.isEmpty ? "うまく答えられなかったのだ…" : result.reply
                 // 返答の感情を表情に反映してから喋る
                 expression = ZundamonExpression.from(emotion: result.emotion)
                 await presentAndPlayAssistantMessage(reply)
             } catch AgentError.rateLimited(let message) {
+                AnalyticsManager.log(.agentRateLimited)
                 // 日次利用回数の上限。エラー扱いにせず、ずんだもんの言葉として届ける
                 expression = ZundamonExpression.from(emotion: "troubled")
                 await presentAndPlayAssistantMessage(message)
             } catch {
+                AnalyticsManager.log(.agentFailed)
                 CrashlyticsManager.record(error)
                 isLoading = false
                 messages.append(DisplayMessage(

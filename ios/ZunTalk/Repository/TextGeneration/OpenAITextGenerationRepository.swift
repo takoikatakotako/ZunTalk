@@ -1,6 +1,7 @@
 import Foundation
 
 class OpenAITextGenerationRepository: TextGenerationRepository {
+    let modelType = AIModelType.freeServer
     func generateResponse(inputs: [ChatMessage]) async throws -> String {
         // Lambda APIではAPIキーは不要（Lambda側で管理）
 

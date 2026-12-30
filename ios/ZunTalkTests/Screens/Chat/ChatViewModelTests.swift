@@ -197,6 +197,7 @@ struct ChatViewModelTests {
 // MARK: - Mock Repositories
 
 private class MockTextGenerationRepository: TextGenerationRepository {
+    let modelType = AIModelType.freeServer
     var response = "モックレスポンスなのだ"
     var shouldThrow = false
     var delay: Duration?
