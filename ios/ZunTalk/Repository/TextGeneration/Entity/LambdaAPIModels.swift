@@ -3,9 +3,10 @@ import Foundation
 // MARK: - Lambda API Models
 
 /// Lambda API Chat Request
+///
+/// モデルはサーバー側で決めるため送らない（サーバーの新旧どちらでも動くようにする）。
 struct LambdaChatRequest: Codable {
     let messages: [ChatMessage]
-    let model: String?
     let maxTokens: Int?
 }
 
