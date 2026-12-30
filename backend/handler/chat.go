@@ -43,7 +43,9 @@ func (h *ChatHandler) HandleChat(c echo.Context) error {
 	}
 
 	// OpenAI APIを呼び出し
-	resp, err := h.openAIService.CreateChatCompletion(&req)
+	ctx, cancel := withLambdaDeadline(c.Request())
+	defer cancel()
+	resp, err := h.openAIService.CreateChatCompletion(ctx, &req)
 	if err != nil {
 		slog.Error("Failed to create chat completion", "error", err)
 		return c.JSON(http.StatusInternalServerError, model.ErrorResponse{
