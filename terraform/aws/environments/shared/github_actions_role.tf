@@ -56,6 +56,16 @@ data "aws_iam_policy_document" "github_actions_ecr" {
     resources = ["*"]
   }
 
+  # ECR Public の認証トークン取得（ベースイメージを認証付きで pull するため）
+  statement {
+    effect = "Allow"
+    actions = [
+      "ecr-public:GetAuthorizationToken",
+      "sts:GetServiceBearerToken"
+    ]
+    resources = ["*"]
+  }
+
   # ECRへのイメージプッシュ・読み取り
   statement {
     effect = "Allow"

@@ -36,6 +36,14 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
+      # 未認証の pull は共有 IP の制限 (429) に当たるため、ベースイメージ取得用にログインする。
+      # 失敗しても未認証で pull できることが多いので、警告だけ出して続行する。
+      - name: Login to Amazon ECR Public
+        run: |
+          aws ecr-public get-login-password --region us-east-1 \
+            | docker login --username AWS --password-stdin public.ecr.aws \
+            || echo "::warning::ECR Public へのログインに失敗したため、未認証で pull します"
+
       - name: Build, tag, and push image to Amazon ECR
         id: build-image
         env:
