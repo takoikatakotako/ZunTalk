@@ -86,8 +86,7 @@ final class AgentViewModel: NSObject, ObservableObject {
         Task {
             do {
                 let result = try await agentRepository.run(message: text)
-                let usedCalendar = result.plan.contains { $0.capability == AgentCapability.calendar.rawValue }
-                AnalyticsManager.log(.agentResponded(usedCalendar: usedCalendar))
+                AnalyticsManager.log(.agentResponded(usedCalendar: result.usedCalendar))
                 let reply = result.reply.isEmpty ? "うまく答えられなかったのだ…" : result.reply
                 // 返答の感情を表情に反映してから喋る
                 expression = ZundamonExpression.from(emotion: result.emotion)

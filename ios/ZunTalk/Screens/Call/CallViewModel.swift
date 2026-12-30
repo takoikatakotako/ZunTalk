@@ -89,12 +89,12 @@ class CallViewModel: NSObject, ObservableObject {
         // CallKit 経由の通話では、システム側（ロック画面等）の切断でも
         // こちらのクリーンアップが走るようにしておく
         if mode == .callKit {
-            CallKitManager.shared.onSystemEndCall = { [weak self] in
-                self?.requestDismiss()
+            CallKitManager.shared.onSystemEndCall = { [weak self] cause in
+                self?.handleSystemEndCall(cause)
             }
         }
 
-        analytics.start(aiModel: UserSettings.shared.selectedModelType)
+        analytics.start(aiModel: textGenerationRepository.modelType)
 
         mainTask = Task {
             do {
@@ -121,6 +121,14 @@ class CallViewModel: NSObject, ObservableObject {
                 }
             }
         }
+    }
+
+    func handleSystemEndCall(_ cause: CallKitManager.EndCause) {
+        if cause == .providerReset {
+            // 先に記録しておき、requestDismiss でユーザーの切断として数えないようにする
+            analytics.end(.systemReset)
+        }
+        requestDismiss()
     }
 
     func requestDismiss() {

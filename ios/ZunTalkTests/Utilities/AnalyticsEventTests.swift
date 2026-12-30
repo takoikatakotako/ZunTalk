@@ -29,4 +29,22 @@ struct AnalyticsEventTests {
             "call_source": "scheduled", "end_reason": "time_limit", "duration_sec": 125, "round_trips": 6
         ])
     }
+
+    @Test(arguments: [
+        ("calendar", nil, "yes"),
+        ("calendar", "アクセス拒否", "no"),
+        ("unknown", nil, "no")
+    ] as [(String, String?, String)])
+    func testUsedCalendarReflectsToolResult(capability: String, error: String?, expected: String) {
+        let result = AgentRunResult(
+            reply: "",
+            emotion: nil,
+            plan: [AgentPlanStep(capability: "calendar", query: "", reason: nil)],
+            results: [AgentStepResult(capability: capability, query: nil, content: "", error: error)]
+        )
+
+        let event = AnalyticsEvent.agentResponded(usedCalendar: result.usedCalendar)
+
+        #expect(event.parameters?["used_calendar"] as? String == expected)
+    }
 }

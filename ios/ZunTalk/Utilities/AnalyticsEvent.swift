@@ -43,6 +43,8 @@ enum AnalyticsEvent: Equatable {
         case timeLimit = "time_limit"
         /// ユーザーの声を聞き取れなかった。
         case noInput = "no_input"
+        /// CallKit のリセットでシステムに終了された。
+        case systemReset = "system_reset"
         case error
     }
 
@@ -81,7 +83,8 @@ enum AnalyticsEvent: Equatable {
         case .callScheduled(let leadMinutes):
             return ["lead_minutes": leadMinutes]
         case .agentResponded(let usedCalendar):
-            return ["used_calendar": usedCalendar ? 1 : 0]
+            // GA4 はアプリイベントの整数をカスタムディメンションとして扱えないため文字列で送る
+            return ["used_calendar": usedCalendar ? "yes" : "no"]
         default:
             return nil
         }

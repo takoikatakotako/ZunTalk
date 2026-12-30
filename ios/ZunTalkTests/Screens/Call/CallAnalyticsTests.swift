@@ -53,8 +53,31 @@ struct CallAnalyticsTests {
         viewModel.onAppear()
         viewModel.requestDismiss()
 
+        // ai_model は設定値ではなく、実際に使うリポジトリの種別になる
+        #expect(events == [
+            .callStarted(source: .inApp, aiModel: .foundationModels),
+            .callEnded(source: .inApp, reason: .canceled, durationSeconds: 0, roundTrips: 0)
+        ])
+    }
+
+    @Test(arguments: [
+        (CallKitManager.EndCause.providerReset, AnalyticsEvent.CallEndReason.systemReset),
+        (.endAction, .canceled)
+    ])
+    func testSystemEndCause(cause: CallKitManager.EndCause, reason: AnalyticsEvent.CallEndReason) {
+        var events: [AnalyticsEvent] = []
+        let viewModel = CallViewModel(
+            voicevoxRepository: StubTextToSpeechRepository(),
+            textGenerationRepository: StubTextGenerationRepository(),
+            logEvent: { events.append($0) }
+        )
+
+        viewModel.onAppear()
+        viewModel.handleSystemEndCall(cause)
+
         #expect(events.count == 2)
-        #expect(events.last == .callEnded(source: .inApp, reason: .canceled, durationSeconds: 0, roundTrips: 0))
+        #expect(events.last == .callEnded(source: .inApp, reason: reason, durationSeconds: 0, roundTrips: 0))
+        #expect(viewModel.shouldDismiss)
     }
 
     @Test func testSetupFailureIsLoggedAsError() async throws {
@@ -88,5 +111,6 @@ private struct StubTextToSpeechRepository: TextToSpeechRepository {
 }
 
 private struct StubTextGenerationRepository: TextGenerationRepository {
+    let modelType = AIModelType.foundationModels
     func generateResponse(inputs: [ChatMessage]) async throws -> String { "テストなのだ" }
 }

@@ -22,15 +22,16 @@ iOS アプリの利用状況を Firebase Analytics で計測する。イベン�
 | `incoming_call_answered` | 着信への応答 | - |
 | `incoming_call_declined` | 応答前の拒否 | - |
 | `agent_message_sent` | エージェントへの送信（自動の挨拶は除く） | - |
-| `agent_responded` | エージェントの応答 | `used_calendar`（0 / 1） |
+| `agent_responded` | エージェントの応答 | `used_calendar` |
 | `agent_rate_limited` | 1 日の回数上限に到達 | - |
 | `agent_failed` | エージェントのエラー | - |
 
 ### パラメータの値
 
 - `call_source`: `in_app`（アプリから発信） / `scheduled`（予約した電話）
-- `ai_model`: `free_server` / `foundation_models`
-- `end_reason`: `canceled`（つながる前に切断） / `user_hangup` / `time_limit` / `no_input` / `error`
+- `ai_model`: `free_server` / `foundation_models`。設定値ではなく、実際に使ったモデル
+- `used_calendar`: `yes`（カレンダーを読めた） / `no`（使っていない、またはアクセス拒否などで失敗）
+- `end_reason`: `canceled`（つながる前に切断） / `user_hangup` / `time_limit` / `no_input` / `system_reset`（CallKit のリセット） / `error`
 - `duration_sec`: つながってから終了が決まるまでの秒数。ずんだもんからの終了の挨拶は含まない
 
 ## Firebase 側の設定

@@ -13,12 +13,20 @@ import UIKit
 final class CallKitManager: NSObject, ObservableObject {
     static let shared = CallKitManager()
 
+    /// システム側から通話が終了された理由。
+    enum EndCause {
+        /// 切断操作（ロック画面の切断ボタン等）。
+        case endAction
+        /// CallKit がリセットされた。
+        case providerReset
+    }
+
     /// 応答済みで通話画面を表示すべきかどうか（ZunTalkApp が fullScreenCover にバインドする）。
     @Published var isPresentingCallScreen = false
 
     /// システム側（ロック画面の切断ボタン等）から通話が終了されたときに呼ばれる。
     /// CallViewModel が自身のクリーンアップを登録する。
-    var onSystemEndCall: (() -> Void)?
+    var onSystemEndCall: ((EndCause) -> Void)?
 
     private let provider: CXProvider
     private let callController = CXCallController()
@@ -108,7 +116,7 @@ extension CallKitManager: CXProviderDelegate {
         activeCallUUID = nil
         isAudioSessionActive = false
         isPresentingCallScreen = false
-        onSystemEndCall?()
+        onSystemEndCall?(.providerReset)
     }
 
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
@@ -128,7 +136,7 @@ extension CallKitManager: CXProviderDelegate {
         }
         activeCallUUID = nil
         isAudioSessionActive = false
-        onSystemEndCall?()
+        onSystemEndCall?(.endAction)
         action.fulfill()
     }
 

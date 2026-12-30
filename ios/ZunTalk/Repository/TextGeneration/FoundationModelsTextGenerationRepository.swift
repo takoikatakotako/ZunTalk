@@ -4,6 +4,7 @@ import FoundationModels
 
 @available(iOS 26.0, *)
 class FoundationModelsTextGenerationRepository: TextGenerationRepository {
+    let modelType = AIModelType.foundationModels
 
     private var session: LanguageModelSession?
     private var currentSystemPrompt: String?
