@@ -38,10 +38,10 @@ func newSuccessResponse() openAIResponse {
 func newTestService(baseURL string) *OpenAIService {
 	svc := NewOpenAIService("test-api-key")
 	// retryClientの内部HTTPClientのTransportを差し替え
-	svc.retryClient.HTTPClient.Transport = &urlRewriteTransport{
+	svc.retryClient.HTTPClient.Transport = &bufferingTransport{base: &urlRewriteTransport{
 		baseURL:   baseURL,
 		transport: http.DefaultTransport,
-	}
+	}}
 	return svc
 }
 
@@ -187,6 +187,37 @@ func TestCreateChatCompletion_NoRetryOn401(t *testing.T) {
 	}
 	if callCount.Load() != 1 {
 		t.Errorf("expected 1 call (no retry), got %d", callCount.Load())
+	}
+}
+
+// ヘッダーを受信したあとに本文が止まった場合も再試行する。
+func TestCreateChatCompletion_RetryOnBodyTimeout(t *testing.T) {
+	var callCount atomic.Int32
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if callCount.Add(1) == 1 {
+			w.WriteHeader(http.StatusOK)
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+			return
+		}
+		json.NewEncoder(w).Encode(newSuccessResponse())
+	}))
+	defer server.Close()
+
+	svc := newTestService(server.URL)
+	svc.retryClient.HTTPClient.Timeout = 300 * time.Millisecond
+	svc.retryClient.RetryWaitMin = time.Millisecond
+
+	resp, err := svc.CreateChatCompletion(context.Background(), newTestRequest())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if resp.Message.Content != "やっほー！" {
+		t.Errorf("expected 'やっほー！', got '%s'", resp.Message.Content)
+	}
+	if callCount.Load() != 2 {
+		t.Errorf("expected 2 calls, got %d", callCount.Load())
 	}
 }
 

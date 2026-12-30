@@ -40,12 +40,34 @@ func NewOpenAIService(apiKey string) *OpenAIService {
 	retryClient.RetryWaitMax = retryWaitMax
 	retryClient.CheckRetry = openAIRetryPolicy
 	retryClient.HTTPClient.Timeout = attemptTimeout
+	retryClient.HTTPClient.Transport = &bufferingTransport{base: retryClient.HTTPClient.Transport}
 
 	return &OpenAIService{
 		apiKey:      apiKey,
 		retryClient: retryClient,
 		timeout:     requestTimeout,
 	}
+}
+
+// bufferingTransport は応答本文を読み切ってから返す。
+// ヘッダー受信後に本文が止まった場合も1試行の失敗として扱い、再試行の対象にする。
+type bufferingTransport struct {
+	base http.RoundTripper
+}
+
+func (t *bufferingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := t.base.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response body: %w", err)
+	}
+	resp.Body = io.NopCloser(bytes.NewReader(body))
+	return resp, nil
 }
 
 type openAIRequest struct {
