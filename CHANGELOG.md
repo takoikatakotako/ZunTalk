@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-31
+
+### Added
+- 通話・電話予約・エージェントの利用状況を Firebase Analytics で計測（#123）
+
+### Changed
+- チャットとエージェントの AI モデルを gpt-6-luna に変更。チャットのモデルはサーバー側で固定し、アプリからは送らない
+- Firebase を 13.3.0、Google Mobile Ads を 13.13.0 に更新（#125）
+- Google の最新リストに合わせて SKAdNetwork ID を9件追加（#125）
+
+### Fixed
+- 強制アップデート画面のボタンから App Store を開けるように修正（#120）
+
 ## [1.7.0] - 2026-07-09
 
 ### Added
