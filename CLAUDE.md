@@ -209,6 +209,6 @@ GitHub Actionsから手動実行可能:
 ## 注意事項
 
 - VOICEVOXフレームワーク、Open JTalk辞書、音声モデル（.vvm）はGit管理外
-- iOS最小バージョン: 18.0、Xcode: 16以上
+- iOS最小バージョン: 18.0、Xcode: 26.2以上
 - Lambda Function URLはパブリックアクセス（CORS全許可）
 - Terraform stateはS3に保存、DynamoDBでロック管理

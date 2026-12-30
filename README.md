@@ -33,7 +33,7 @@ open ios/ZunTalk.xcodeproj
 ## 開発環境
 
 ### iOS
-- Xcode 16以上
+- Xcode 26.2以上
 - iOS 18.0以上
 - AWS CLI（VOICEVOXリソースのダウンロード用）
 
