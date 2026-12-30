@@ -32,6 +32,7 @@ nav:
       - コーディング規約: development/coding-style.md
       - CI/CD: development/cicd.md
       - デプロイ: development/deployment.md
+      - 利用状況の計測: development/analytics.md
 
 markdown_extensions:
   - tables

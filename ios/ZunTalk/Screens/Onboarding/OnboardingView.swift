@@ -52,7 +52,7 @@ struct OnboardingView: View {
 
                     // 始めるボタン
                     Button(action: {
-                        AnalyticsManager.logOnboardingCompleted()
+                        AnalyticsManager.log(.onboardingCompleted)
                         onComplete()
                     }) {
                         Text("始める")

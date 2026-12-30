@@ -24,6 +24,7 @@ final class CallKitManager: NSObject, ObservableObject {
     private let callController = CXCallController()
 
     private var activeCallUUID: UUID?
+    private var isAnswered = false
     private var isAudioSessionActive = false
     private var audioSessionContinuations: [CheckedContinuation<Void, Never>] = []
 
@@ -60,6 +61,8 @@ final class CallKitManager: NSObject, ObservableObject {
                     CrashlyticsManager.record(error)
                 } else {
                     self?.activeCallUUID = uuid
+                    self?.isAnswered = false
+                    AnalyticsManager.log(.incomingCallReceived)
                 }
                 completion()
             }
@@ -113,11 +116,16 @@ extension CallKitManager: CXProviderDelegate {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])
 
+        isAnswered = true
+        AnalyticsManager.log(.incomingCallAnswered)
         isPresentingCallScreen = true
         action.fulfill()
     }
 
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
+        if !isAnswered {
+            AnalyticsManager.log(.incomingCallDeclined)
+        }
         activeCallUUID = nil
         isAudioSessionActive = false
         onSystemEndCall?()

@@ -41,6 +41,7 @@ class CallViewModel: NSObject, ObservableObject {
     let mode: CallMode
     private let voicevoxRepository: TextToSpeechRepository
     private let textGenerationRepository: TextGenerationRepository
+    private let analytics: CallAnalyticsTracker
 
     // MARK: - Private Properties - Speech Recognition
 
@@ -71,11 +72,13 @@ class CallViewModel: NSObject, ObservableObject {
     init(
         mode: CallMode = .simulated,
         voicevoxRepository: TextToSpeechRepository = VoicevoxRepository(),
-        textGenerationRepository: TextGenerationRepository? = nil
+        textGenerationRepository: TextGenerationRepository? = nil,
+        logEvent: @escaping (AnalyticsEvent) -> Void = AnalyticsManager.log
     ) {
         self.mode = mode
         self.voicevoxRepository = voicevoxRepository
         self.textGenerationRepository = textGenerationRepository ?? TextGenerationRepositoryFactory.create()
+        analytics = CallAnalyticsTracker(mode: mode, logEvent: logEvent)
     }
 
     // MARK: - Public Methods
@@ -91,12 +94,15 @@ class CallViewModel: NSObject, ObservableObject {
             }
         }
 
+        analytics.start(aiModel: UserSettings.shared.selectedModelType)
+
         mainTask = Task {
             do {
                 try await startCall()
             } catch {
                 switch error {
                 default:
+                    analytics.end(.error)
                     CrashlyticsManager.record(error)
                     print("通話エラー: \(error)")
                     await MainActor.run {
@@ -119,6 +125,7 @@ class CallViewModel: NSObject, ObservableObject {
 
     func requestDismiss() {
         guard !shouldDismiss else { return }
+        analytics.hungUp()
         cleanupResources()
         if mode == .callKit {
             // システムの通話状態を確実にクリアする（既に終了済みなら no-op）
@@ -164,6 +171,7 @@ class CallViewModel: NSObject, ObservableObject {
         chatMessages.append(ChatMessage(role: .assistant, content: initialScript))
         text = initialScript
         startConversationTracking()
+        analytics.connected()
 
         // 音声を合成・再生（チャンク処理）
         try await synthesizeAndPlayVoiceInChunks(from: initialScript)
@@ -180,7 +188,7 @@ class CallViewModel: NSObject, ObservableObject {
         guard let userInput = await recognizeUserSpeechWithRetry() else {
             // 聞き取れないまま続いた場合は、エラーにせず挨拶して通話を終える
             if !shouldDismiss {
-                try await endConversation(prompt: Constants.noInputEndPrompt)
+                try await endConversation(prompt: Constants.noInputEndPrompt, reason: .noInput)
             }
             return
         }
@@ -188,7 +196,7 @@ class CallViewModel: NSObject, ObservableObject {
 
         // 会話時間を確認
         if shouldEndConversation() {
-            try await endConversation()
+            try await endConversation(prompt: Constants.endConversationPrompt, reason: .timeLimit)
             return
         }
 
@@ -202,6 +210,7 @@ class CallViewModel: NSObject, ObservableObject {
         // 応答を会話履歴に追加
         chatMessages.append(ChatMessage(role: .assistant, content: response))
         text = response
+        analytics.completedRoundTrip()
 
         // 音声を合成・再生（チャンク処理）
         try await synthesizeAndPlayVoiceInChunks(from: response)
@@ -211,7 +220,9 @@ class CallViewModel: NSObject, ObservableObject {
         try await conversationLoop()
     }
 
-    private func endConversation(prompt: String = Constants.endConversationPrompt) async throws {
+    private func endConversation(prompt: String, reason: AnalyticsEvent.CallEndReason) async throws {
+        analytics.end(reason)
+
         // 終了メッセージを生成するためのプロンプトを追加
         chatMessages.append(ChatMessage(role: .system, content: prompt))
 

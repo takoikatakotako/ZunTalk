@@ -35,11 +35,16 @@ class ScheduleCallViewModel: ObservableObject {
     // MARK: - Private Properties
 
     private let repository: CallScheduleRepository
+    private let logEvent: (AnalyticsEvent) -> Void
 
     // MARK: - Initialization
 
-    init(repository: CallScheduleRepository = CallScheduleAPIRepository()) {
+    init(
+        repository: CallScheduleRepository = CallScheduleAPIRepository(),
+        logEvent: @escaping (AnalyticsEvent) -> Void = AnalyticsManager.log
+    ) {
         self.repository = repository
+        self.logEvent = logEvent
     }
 
     // MARK: - Public Methods
@@ -62,7 +67,9 @@ class ScheduleCallViewModel: ObservableObject {
         defer { isScheduling = false }
 
         do {
-            let call = try await repository.scheduleCall(at: selectedDate)
+            let date = selectedDate
+            let call = try await repository.scheduleCall(at: date)
+            logEvent(.callScheduled(leadMinutes: Int((date.timeIntervalSinceNow / 60).rounded())))
             calls.append(call)
             calls.sort { ($0.scheduledDate ?? .distantFuture) < ($1.scheduledDate ?? .distantFuture) }
         } catch {
@@ -75,6 +82,7 @@ class ScheduleCallViewModel: ObservableObject {
         errorMessage = nil
         do {
             try await repository.cancelCall(id: call.id)
+            logEvent(.callScheduleCanceled)
             calls.removeAll { $0.id == call.id }
         } catch {
             print("予約キャンセルエラー: \(error)")
