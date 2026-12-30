@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -55,6 +56,30 @@ func TestGenerateJSONSendsStrictSchema(t *testing.T) {
 	}
 	if v, ok := format["schema"].(map[string]any)["additionalProperties"]; !ok || v != false {
 		t.Fatalf("additionalProperties = %v (present=%v), want false", v, ok)
+	}
+}
+
+// 期限内に次の試行を始められないときは、待たずに直前のエラーを返す。
+func TestGenerateJSONStopsRetryingNearDeadline(t *testing.T) {
+	calls := 0
+	c := newTestClient(t, func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusServiceUnavailable)
+	})
+	c.retryWait = time.Minute
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	start := time.Now()
+	_, err := c.GenerateJSON(ctx, "s", "u", testSchema())
+	if err == nil || !strings.Contains(err.Error(), "503") {
+		t.Fatalf("err = %v, want the last API error", err)
+	}
+	if calls != 1 {
+		t.Fatalf("calls = %d, want 1", calls)
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Fatalf("took %v, should return without waiting", elapsed)
 	}
 }
 

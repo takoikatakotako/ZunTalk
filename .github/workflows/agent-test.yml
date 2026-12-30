@@ -1,0 +1,36 @@
+name: Agent Tests
+
+on:
+  pull_request:
+    paths:
+      - 'agent/**'
+      - '.github/workflows/agent-test.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'agent/**'
+      - '.github/workflows/agent-test.yml'
+
+jobs:
+  test:
+    name: Run Agent Go Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: agent/go.mod
+          cache-dependency-path: agent/go.sum
+
+      - name: Vet
+        working-directory: agent
+        run: go vet ./...
+
+      - name: Run tests
+        working-directory: agent
+        run: go test -v -race ./...

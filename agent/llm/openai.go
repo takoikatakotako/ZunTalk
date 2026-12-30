@@ -14,8 +14,9 @@ import (
 
 const (
 	defaultEndpoint = "https://api.openai.com/v1/chat/completions"
-	httpTimeout     = 30 * time.Second
-	maxAttempts     = 3
+	// 1試行あたりの上限。全体の期限は呼び出し側が ctx で渡す。
+	attemptTimeout = 15 * time.Second
+	maxAttempts    = 3
 	// 推論トークンを含む出力上限。暴走時のコスト保護。
 	maxCompletionTokens = 1000
 )
@@ -58,7 +59,7 @@ func NewOpenAI(apiKey, model string) *OpenAI {
 		apiKey:     apiKey,
 		model:      model,
 		endpoint:   defaultEndpoint,
-		httpClient: &http.Client{Timeout: httpTimeout},
+		httpClient: &http.Client{Timeout: attemptTimeout},
 		retryWait:  time.Second,
 	}
 }
@@ -142,14 +143,19 @@ func (o *OpenAI) GenerateJSON(ctx context.Context, systemPrompt, userPrompt stri
 }
 
 // post は 429・5xx・通信エラーのときだけ間隔を空けて再試行する。
+// ctx の期限までに次の試行を始められない場合は、待たずに直前のエラーを返す。
 func (o *OpenAI) post(ctx context.Context, payload []byte) ([]byte, error) {
 	var lastErr error
 	for attempt := range maxAttempts {
 		if attempt > 0 {
+			wait := o.retryWait << (attempt - 1)
+			if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= wait {
+				break
+			}
 			select {
 			case <-ctx.Done():
-				return nil, ctx.Err()
-			case <-time.After(o.retryWait << (attempt - 1)):
+				return nil, fmt.Errorf("%w (直前のエラー: %w)", ctx.Err(), lastErr)
+			case <-time.After(wait):
 			}
 		}
 		body, retryable, err := o.postOnce(ctx, payload)
