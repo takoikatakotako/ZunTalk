@@ -70,6 +70,34 @@ func TestCreateChatCompletion_Success(t *testing.T) {
 	}
 }
 
+// 公開済みアプリが送ってくる旧モデル名は無視し、サーバー側のモデルを使う。
+func TestCreateChatCompletion_IgnoresRequestedModel(t *testing.T) {
+	var got map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+			t.Error(err)
+		}
+		json.NewEncoder(w).Encode(newSuccessResponse())
+	}))
+	defer server.Close()
+
+	req := newTestRequest()
+	req.Model = "gpt-4o-mini"
+	req.MaxTokens = 300
+	if _, err := newTestService(server.URL).CreateChatCompletion(req); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got["model"] != "gpt-6-luna" {
+		t.Errorf("model = %v, want gpt-6-luna", got["model"])
+	}
+	if got["max_completion_tokens"] != float64(300) {
+		t.Errorf("max_completion_tokens = %v, want 300", got["max_completion_tokens"])
+	}
+	if _, ok := got["max_tokens"]; ok {
+		t.Error("deprecated max_tokens should not be sent")
+	}
+}
+
 func TestCreateChatCompletion_RetryOn429(t *testing.T) {
 	var callCount atomic.Int32
 

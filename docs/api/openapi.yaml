@@ -80,12 +80,8 @@ components:
             $ref: '#/components/schemas/Message'
         model:
           type: string
-          description: 使用するAIモデル
-          enum:
-            - gpt-4o-mini
-            - gpt-4o
-          default: gpt-4o-mini
-          example: gpt-4o-mini
+          deprecated: true
+          description: 後方互換のため受け付けるが無視される。モデルはサーバー側で固定（gpt-6-luna）
         maxTokens:
           type: integer
           description: 最大生成トークン数

@@ -32,7 +32,7 @@
             ▼                        ▼         ▼         ▼
    ┌───────────────────┐    ┌──────────┐ ┌─────────┐ ┌───────────┐
    │   OpenAI API      │    │Vertex AI │ │Firestore│ │ Cloud     │
-   │ (gpt-4o-mini/4o)  │    │ (Gemini) │ │         │ │ Scheduler │
+   │ (gpt-6-luna)      │    │ (Gemini) │ │         │ │ Scheduler │
    └───────────────────┘    └──────────┘ └─────────┘ └─────┬─────┘
                                                            │ 毎分
                                               APNs (VoIP push)──► iOS 着信

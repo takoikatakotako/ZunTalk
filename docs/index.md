@@ -5,7 +5,7 @@
 ## 主な機能
 
 ### 🗣️ AI会話
-OpenAI API（gpt-4o-mini/gpt-4o）を使用して、自然な会話を実現
+OpenAI API（gpt-6-luna）を使用して、自然な会話を実現
 
 ### 🎤 音声認識
 iOS SpeechFrameworkでユーザーの音声を認識

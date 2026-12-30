@@ -33,7 +33,6 @@ AI会話を生成します。
       "content": "こんにちは！"
     }
   ],
-  "model": "gpt-4o-mini",
   "maxTokens": 500
 }
 ```
@@ -43,7 +42,7 @@ AI会話を生成します。
 | フィールド | 型 | 必須 | 説明 |
 |----------|---|-----|------|
 | messages | Message[] | ✅ | 会話履歴 |
-| model | string | ✅ | OpenAIモデル（gpt-4o-mini/gpt-4o） |
+| model | string | ❌ | 非推奨。後方互換のため受け付けるが無視される（サーバー側で gpt-6-luna に固定） |
 | maxTokens | int | ❌ | 最大トークン数（デフォルト: 500） |
 
 **Message:**
@@ -165,7 +164,6 @@ curl -X POST https://7tvpxuwt4qxqqp5hruodvxtb3i0biwpo.lambda-url.ap-northeast-1.
       {"role": "system", "content": "あなたはずんだもんです"},
       {"role": "user", "content": "こんにちは"}
     ],
-    "model": "gpt-4o-mini",
     "maxTokens": 500
   }'
 
@@ -181,7 +179,6 @@ curl https://7tvpxuwt4qxqqp5hruodvxtb3i0biwpo.lambda-url.ap-northeast-1.on.aws/h
 ```swift
 struct ChatRequest: Codable {
     let messages: [Message]
-    let model: String
     let maxTokens: Int
 }
 
@@ -196,7 +193,6 @@ let request = ChatRequest(
         Message(role: "system", content: "あなたはずんだもんです"),
         Message(role: "user", content: "こんにちは")
     ],
-    model: "gpt-4o-mini",
     maxTokens: 500
 )
 
