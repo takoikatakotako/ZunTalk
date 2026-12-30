@@ -21,12 +21,16 @@ const (
 	retryMax     = 3
 	retryWaitMin = 1 * time.Second
 	retryWaitMax = 16 * time.Second
-	httpTimeout  = 30 * time.Second
+	// Lambda のタイムアウト（30秒）より先にエラーを返すための、再試行を含む全体の期限。
+	requestTimeout = 25 * time.Second
+	// 1試行あたりの上限。期限内に少なくとも1回は再試行できる長さにする。
+	attemptTimeout = 12 * time.Second
 )
 
 type OpenAIService struct {
 	apiKey      string
 	retryClient *retryablehttp.Client
+	timeout     time.Duration
 }
 
 func NewOpenAIService(apiKey string) *OpenAIService {
@@ -35,11 +39,12 @@ func NewOpenAIService(apiKey string) *OpenAIService {
 	retryClient.RetryWaitMin = retryWaitMin
 	retryClient.RetryWaitMax = retryWaitMax
 	retryClient.CheckRetry = openAIRetryPolicy
-	retryClient.HTTPClient.Timeout = httpTimeout
+	retryClient.HTTPClient.Timeout = attemptTimeout
 
 	return &OpenAIService{
 		apiKey:      apiKey,
 		retryClient: retryClient,
+		timeout:     requestTimeout,
 	}
 }
 
@@ -60,7 +65,10 @@ type openAIResponse struct {
 	} `json:"usage"`
 }
 
-func (s *OpenAIService) CreateChatCompletion(req *model.ChatRequest) (*model.ChatResponse, error) {
+func (s *OpenAIService) CreateChatCompletion(ctx context.Context, req *model.ChatRequest) (*model.ChatResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
 	// デフォルト値の設定
 	maxTokens := req.MaxTokens
 	if maxTokens == 0 {
@@ -83,7 +91,7 @@ func (s *OpenAIService) CreateChatCompletion(req *model.ChatRequest) (*model.Cha
 	}
 
 	// retryablehttp用リクエストの作成
-	httpReq, err := retryablehttp.NewRequest("POST", "https://api.openai.com/v1/chat/completions", bytes.NewReader(jsonData))
+	httpReq, err := retryablehttp.NewRequestWithContext(ctx, "POST", "https://api.openai.com/v1/chat/completions", bytes.NewReader(jsonData))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -124,8 +132,13 @@ func (s *OpenAIService) CreateChatCompletion(req *model.ChatRequest) (*model.Cha
 	}, nil
 }
 
-// openAIRetryPolicy は429と5xxのみリトライする
+// openAIRetryPolicy は期限内のネットワークエラー・429・5xxのみリトライする
 func openAIRetryPolicy(ctx context.Context, resp *http.Response, err error) (bool, error) {
+	// 期限切れ・クライアント切断後はリトライしない
+	if ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+
 	// ネットワークエラーはリトライ
 	if err != nil {
 		return true, nil

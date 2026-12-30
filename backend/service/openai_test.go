@@ -3,11 +3,13 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/takoikatakotako/ZunTalk/backend/model"
 )
@@ -49,7 +51,7 @@ type urlRewriteTransport struct {
 }
 
 func (t *urlRewriteTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	newReq, _ := http.NewRequest(req.Method, t.baseURL+"/", req.Body)
+	newReq, _ := http.NewRequestWithContext(req.Context(), req.Method, t.baseURL+"/", req.Body)
 	newReq.Header = req.Header
 	return t.transport.RoundTrip(newReq)
 }
@@ -61,7 +63,7 @@ func TestCreateChatCompletion_Success(t *testing.T) {
 	}))
 	defer server.Close()
 
-	resp, err := newTestService(server.URL).CreateChatCompletion(newTestRequest())
+	resp, err := newTestService(server.URL).CreateChatCompletion(context.Background(), newTestRequest())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -84,7 +86,7 @@ func TestCreateChatCompletion_IgnoresRequestedModel(t *testing.T) {
 	req := newTestRequest()
 	req.Model = "gpt-4o-mini"
 	req.MaxTokens = 300
-	if _, err := newTestService(server.URL).CreateChatCompletion(req); err != nil {
+	if _, err := newTestService(server.URL).CreateChatCompletion(context.Background(), req); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if got["model"] != "gpt-6-luna" {
@@ -112,7 +114,7 @@ func TestCreateChatCompletion_RetryOn429(t *testing.T) {
 	}))
 	defer server.Close()
 
-	resp, err := newTestService(server.URL).CreateChatCompletion(newTestRequest())
+	resp, err := newTestService(server.URL).CreateChatCompletion(context.Background(), newTestRequest())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -138,7 +140,7 @@ func TestCreateChatCompletion_RetryOn500(t *testing.T) {
 	}))
 	defer server.Close()
 
-	resp, err := newTestService(server.URL).CreateChatCompletion(newTestRequest())
+	resp, err := newTestService(server.URL).CreateChatCompletion(context.Background(), newTestRequest())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -160,7 +162,7 @@ func TestCreateChatCompletion_NoRetryOn400(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := newTestService(server.URL).CreateChatCompletion(newTestRequest())
+	_, err := newTestService(server.URL).CreateChatCompletion(context.Background(), newTestRequest())
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
@@ -179,12 +181,39 @@ func TestCreateChatCompletion_NoRetryOn401(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := newTestService(server.URL).CreateChatCompletion(newTestRequest())
+	_, err := newTestService(server.URL).CreateChatCompletion(context.Background(), newTestRequest())
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
 	if callCount.Load() != 1 {
 		t.Errorf("expected 1 call (no retry), got %d", callCount.Load())
+	}
+}
+
+// 再試行の待機中でも、全体の期限でエラーを返す。
+func TestCreateChatCompletion_StopsAtTimeout(t *testing.T) {
+	var callCount atomic.Int32
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		callCount.Add(1)
+		w.Header().Set("Retry-After", "60")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer server.Close()
+
+	svc := newTestService(server.URL)
+	svc.timeout = 200 * time.Millisecond
+
+	start := time.Now()
+	_, err := svc.CreateChatCompletion(context.Background(), newTestRequest())
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want context.DeadlineExceeded", err)
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Errorf("took %v, want about %v", elapsed, svc.timeout)
+	}
+	if callCount.Load() != 1 {
+		t.Errorf("expected 1 call, got %d", callCount.Load())
 	}
 }
 
@@ -214,6 +243,14 @@ func TestOpenAIRetryPolicy(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("canceled context should not retry", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if retry, _ := openAIRetryPolicy(ctx, nil, fmt.Errorf("connection refused")); retry {
+			t.Error("expected no retry after context is canceled")
+		}
+	})
 
 	t.Run("network error should retry", func(t *testing.T) {
 		retry, _ := openAIRetryPolicy(context.Background(), nil, fmt.Errorf("connection refused"))
