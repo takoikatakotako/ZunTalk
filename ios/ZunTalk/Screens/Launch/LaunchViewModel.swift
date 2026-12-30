@@ -5,15 +5,20 @@ import UIKit
 class LaunchViewModel: ObservableObject {
     @Published var appStatus: AppStatus = .loading
 
+    static let appStoreURL = "https://apps.apple.com/app/id6756733202"
+
     private let appInfoRepository: AppInfoRepositoryProtocol
     private let networkRepository: NetworkRepositoryProtocol
+    private let openURL: @MainActor (URL) -> Void
 
     init(
         appInfoRepository: AppInfoRepositoryProtocol = AppInfoRepository(),
-        networkRepository: NetworkRepositoryProtocol = NetworkRepository()
+        networkRepository: NetworkRepositoryProtocol = NetworkRepository(),
+        openURL: @escaping @MainActor (URL) -> Void = { UIApplication.shared.open($0) }
     ) {
         self.appInfoRepository = appInfoRepository
         self.networkRepository = networkRepository
+        self.openURL = openURL
     }
 
     func checkAppStatus() async {
@@ -95,10 +100,7 @@ class LaunchViewModel: ObservableObject {
 
     /// App Storeを開く
     func openAppStore() {
-        // TODO: リリース後にApp Store IDを設定して有効化する
-        // let appStoreURL = "https://apps.apple.com/app/idXXXXXXXXXX"
-        // if let url = URL(string: appStoreURL) {
-        //     UIApplication.shared.open(url)
-        // }
+        guard let url = URL(string: Self.appStoreURL) else { return }
+        openURL(url)
     }
 }
