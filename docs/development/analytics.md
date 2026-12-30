@@ -14,8 +14,8 @@ iOS アプリの利用状況を Firebase Analytics で計測する。イベン�
 | `onboarding_completed` | 初回説明の完了 | - |
 | `chat_started` | テキストチャットの開始 | - |
 | `message_sent` | チャットの送信 | `message_count` |
-| `call_started` | 通話の開始 | `source`, `ai_model` |
-| `call_ended` | 通話の終了（1 通話に 1 回） | `source`, `end_reason`, `duration_sec`, `round_trips` |
+| `call_started` | 通話の開始 | `call_source`, `ai_model` |
+| `call_ended` | 通話の終了（1 通話に 1 回） | `call_source`, `end_reason`, `duration_sec`, `round_trips` |
 | `call_scheduled` | 電話予約の作成 | `lead_minutes`（何分後の予約か） |
 | `call_schedule_canceled` | 予約のキャンセル | - |
 | `incoming_call_received` | 着信画面の表示 | - |
@@ -28,13 +28,13 @@ iOS アプリの利用状況を Firebase Analytics で計測する。イベン�
 
 ### パラメータの値
 
-- `source`: `in_app`（アプリから発信） / `scheduled`（予約した電話）
+- `call_source`: `in_app`（アプリから発信） / `scheduled`（予約した電話）
 - `ai_model`: `free_server` / `foundation_models`
 - `end_reason`: `canceled`（つながる前に切断） / `user_hangup` / `time_limit` / `no_input` / `error`
 - `duration_sec`: つながってから終了が決まるまでの秒数。ずんだもんからの終了の挨拶は含まない
 
 ## Firebase 側の設定
 
-パラメータをレポートで使うには、Google アナリティクスの「カスタム定義」に登録する。`source` / `ai_model` / `end_reason` / `used_calendar` はディメンション、`duration_sec` / `round_trips` / `lead_minutes` は指標にする。登録前のデータには反映されない。
+パラメータをレポートで使うには、Google アナリティクスの「カスタム定義」に登録する。`call_source` / `ai_model` / `end_reason` / `used_calendar` はディメンション、`duration_sec` / `round_trips` / `lead_minutes` は指標にする。登録前のデータには反映されない。
 
 Development ビルドの Firebase 設定は Analytics が無効のため、イベントの確認には注意が必要。

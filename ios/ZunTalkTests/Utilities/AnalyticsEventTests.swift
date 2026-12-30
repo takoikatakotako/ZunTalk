@@ -26,7 +26,7 @@ struct AnalyticsEventTests {
         let event = AnalyticsEvent.callEnded(source: .scheduled, reason: .timeLimit, durationSeconds: 125, roundTrips: 6)
 
         #expect(event.parameters as NSDictionary? == [
-            "source": "scheduled", "end_reason": "time_limit", "duration_sec": 125, "round_trips": 6
+            "call_source": "scheduled", "end_reason": "time_limit", "duration_sec": 125, "round_trips": 6
         ])
     }
 }

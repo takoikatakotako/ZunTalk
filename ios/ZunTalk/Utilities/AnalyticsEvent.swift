@@ -70,10 +70,10 @@ enum AnalyticsEvent: Equatable {
         case .messageSent(let messageCount):
             return ["message_count": messageCount]
         case .callStarted(let source, let aiModel):
-            return ["source": source.rawValue, "ai_model": aiModel.rawValue]
+            return ["call_source": source.rawValue, "ai_model": aiModel.rawValue]
         case .callEnded(let source, let reason, let durationSeconds, let roundTrips):
             return [
-                "source": source.rawValue,
+                "call_source": source.rawValue,
                 "end_reason": reason.rawValue,
                 "duration_sec": durationSeconds,
                 "round_trips": roundTrips
