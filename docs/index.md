@@ -68,7 +68,7 @@ OpenAI API（gpt-6-luna）が司令塔となり、EventKit カレンダー等の
 - Speech Framework
 
 ### バックエンド
-- Go 1.24
+- Go 1.27
 - Echo v4
 - AWS Lambda（チャットAPI）+ OpenAI API
 - GCP Cloud Run（エージェント・電話予約）+ OpenAI API（gpt-6-luna）

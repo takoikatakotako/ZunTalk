@@ -38,7 +38,7 @@ open ios/ZunTalk.xcodeproj
 - AWS CLI（VOICEVOXリソースのダウンロード用）
 
 ### Backend
-- Go 1.21以上
+- Go 1.27以上
 - Echo v4
 
 ## Mermaidフローチャートテンプレート
