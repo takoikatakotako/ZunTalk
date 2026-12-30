@@ -5,7 +5,7 @@
 バックエンドは用途別に2系統ある。
 
 - **チャットAPI（AWS Lambda + OpenAI）**: 通常のAI会話生成
-- **エージェント/電話予約（GCP Cloud Run + Vertex AI）**: エージェントモードの司令塔と、指定時刻の VoIP 着信
+- **エージェント/電話予約（GCP Cloud Run + OpenAI API）**: エージェントモードの司令塔と、指定時刻の VoIP 着信
 
 ```
 ┌────────────────────────────────────────────────────────┐
@@ -31,8 +31,8 @@
    └────────┬──────────┘          └──┬─────────┬─────────┬──┘
             ▼                        ▼         ▼         ▼
    ┌───────────────────┐    ┌──────────┐ ┌─────────┐ ┌───────────┐
-   │   OpenAI API      │    │Vertex AI │ │Firestore│ │ Cloud     │
-   │ (gpt-6-luna)      │    │ (Gemini) │ │         │ │ Scheduler │
+   │   OpenAI API      │    │OpenAI API│ │Firestore│ │ Cloud     │
+   │ (gpt-6-luna)      │    │ (luna)   │ │         │ │ Scheduler │
    └───────────────────┘    └──────────┘ └─────────┘ └─────┬─────┘
                                                            │ 毎分
                                               APNs (VoIP push)──► iOS 着信
@@ -84,13 +84,13 @@
 詳細は [agent/README.md](../../agent/README.md) を参照。
 
 #### 責務
-- **エージェントモード**: planner（Gemini）がユーザー発話から実行計画を立て、端末がツールを実行し、responder（Gemini）がずんだもん口調で応答を生成する（サーバーはオーケストレーション専任。ユーザーデータのツール実行は端末側）
+- **エージェントモード**: planner（OpenAI）がユーザー発話から実行計画を立て、端末がツールを実行し、responder（OpenAI）がずんだもん口調で応答を生成する（サーバーはオーケストレーション専任。ユーザーデータのツール実行は端末側）
 - **電話予約**: Firestore に予約を保存し、Cloud Scheduler（毎分）→ `/internal/dispatch` → APNs VoIP push → iOS の PushKit/CallKit で着信（秒精度）
 
 #### 技術スタック
 - **言語**: Go 1.24 + Echo v4
 - **実行環境**: Cloud Run（`zuntalk-agent-dev` / `zuntalk-agent-prod`）
-- **AI**: Vertex AI（Gemini、ADC キーレス認証）
+- **AI**: OpenAI API（gpt-6-luna、キーは Secret Manager）
 - **データストア**: Firestore（devices / scheduledCalls / agentUsage）。接続先DBは `FIRESTORE_DATABASE` で切り替え、dev は `(default)`・prod は `zuntalk-prod` でデータ分離
 
 #### エンドポイント
@@ -122,10 +122,9 @@
 - **Prod** (986921280333): 本番環境Lambda
 
 - **Cloud Run**: エージェントサーバー実行環境（dev / prod の2サービス）
-- **Vertex AI**: Gemini 呼び出し
 - **Firestore**: 端末トークン・電話予約・利用回数カウンタ（TTL ポリシー含め Terraform 管理）。dev は `(default)` DB、prod は名前付きDB `zuntalk-prod` で**完全分離**。各環境が自分のDB・インデックス・TTL を所有し、将来 prod を別プロジェクト・別アカウントへ移せる構成
 - **Cloud Scheduler**: 毎分のディスパッチ（OIDC 認証）。dev / prod それぞれが自分のDBの `scheduledCalls` を処理する
-- **Secret Manager**: API キー・APNs Auth Key (.p8)
+- **Secret Manager**: API キー・OpenAI API キー・APNs Auth Key (.p8)
 - **プロジェクト**: 現状は dev/prod とも sandbox-492513 内（`terraform/gcp/environments/{dev,prod}`）。Firestore はDBレベルで分離済みなので、prod のプロジェクト分割にコード変更なしで対応できる
 
 ## データフロー
@@ -154,9 +153,9 @@
 
 ### エージェント会話フロー（2巡構造）
 
-1. **1巡目（計画）**: 端末 → `POST /agent {message, capabilities, deviceId}` → planner（Gemini）が実行計画を返す（ツール不要なら即最終応答）
+1. **1巡目（計画）**: 端末 → `POST /agent {message, capabilities, deviceId}` → planner（OpenAI）が実行計画を返す（ツール不要なら即最終応答）
 2. **端末ツール実行**: 計画の各ステップを端末で実行（calendar は EventKit で端末内カレンダーを読む）
-3. **2巡目（応答）**: 端末 → `POST /agent {message, results}` → responder（Gemini）がずんだもん口調の返答と感情を返す → VOICEVOX で再生
+3. **2巡目（応答）**: 端末 → `POST /agent {message, results}` → responder（OpenAI）がずんだもん口調の返答と感情を返す → VOICEVOX で再生
 
 ### 電話予約フロー
 

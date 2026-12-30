@@ -9,10 +9,10 @@ import "github.com/takoikatakotako/ZunTalk/agent/llm"
 
 // Orchestrator は planner / responder をまとめる。
 type Orchestrator struct {
-	llm *llm.Gemini
+	llm *llm.OpenAI
 }
 
 // New は Orchestrator を生成する。
-func New(gemini *llm.Gemini) *Orchestrator {
-	return &Orchestrator{llm: gemini}
+func New(client *llm.OpenAI) *Orchestrator {
+	return &Orchestrator{llm: client}
 }

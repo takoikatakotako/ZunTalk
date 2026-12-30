@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/takoikatakotako/ZunTalk/agent/llm"
 	"github.com/takoikatakotako/ZunTalk/agent/model"
-	"google.golang.org/genai"
 )
 
 // capabilityDescriptions は planner のプロンプトに載せるツール説明。
@@ -53,32 +53,19 @@ func plannerPrompt(capabilities []model.Capability) string {
 
 // planSchema は planner の出力（steps 配列）を強制する JSON スキーマ。
 // capability は利用可能ツールの Enum に制約する。
-func planSchema(capabilities []model.Capability) *genai.Schema {
+func planSchema(capabilities []model.Capability) *llm.Schema {
 	enum := make([]string, 0, len(capabilities))
 	for _, c := range capabilities {
 		enum = append(enum, string(c))
 	}
-	return &genai.Schema{
-		Type: genai.TypeObject,
-		Properties: map[string]*genai.Schema{
-			"steps": {
-				Type: genai.TypeArray,
-				Items: &genai.Schema{
-					Type: genai.TypeObject,
-					Properties: map[string]*genai.Schema{
-						"capability": {
-							Type: genai.TypeString,
-							Enum: enum,
-						},
-						"query":  {Type: genai.TypeString},
-						"reason": {Type: genai.TypeString},
-					},
-					Required: []string{"capability", "query"},
-				},
-			},
-		},
-		Required: []string{"steps"},
-	}
+	step := llm.Object(map[string]*llm.Schema{
+		"capability": {Type: "string", Enum: enum},
+		"query":      {Type: "string"},
+		"reason":     {Type: "string"},
+	}, "capability", "query", "reason")
+	return llm.Object(map[string]*llm.Schema{
+		"steps": {Type: "array", Items: step},
+	}, "steps")
 }
 
 // Plan はユーザー発話から「端末に実行させるツール計画」を立てる。

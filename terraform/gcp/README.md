@@ -1,6 +1,6 @@
 # terraform/gcp — ずんだもんエージェントの GCP 基盤
 
-`agent/`（Go + Vertex AI）を Cloud Run にデプロイするための Terraform。
+`agent/`（Go + OpenAI API）を Cloud Run にデプロイするための Terraform。
 既存 sandbox プロジェクト（`sandbox-492513`）に相乗りし、dev/prod で
 Artifact Registry / Cloud Run / Secret Manager / 実行SA / Firestore データベース /
 Cloud Scheduler を分離する。Firestore は dev が `(default)`、prod が名前付きDB
@@ -27,8 +27,8 @@ Cloud Scheduler を分離する。Firestore は dev が `(default)`、prod が�
 
 | 環境 | Cloud Run / Artifact Registry | Secret Manager | Firestore DB |
 |---|---|---|---|
-| dev | `zuntalk-agent-dev` | `zuntalk-agent-dev-api-key` / `zuntalk-agent-dev-apns-key` | `(default)` |
-| prod | `zuntalk-agent-prod` | `zuntalk-agent-prod-api-key` / `zuntalk-agent-prod-apns-key` | `zuntalk-prod` |
+| dev | `zuntalk-agent-dev` | `zuntalk-agent-dev-api-key` / `zuntalk-agent-dev-apns-key` / `zuntalk-agent-dev-openai-key` | `(default)` |
+| prod | `zuntalk-agent-prod` | `zuntalk-agent-prod-api-key` / `zuntalk-agent-prod-apns-key` / `zuntalk-agent-prod-openai-key` | `zuntalk-prod` |
 
 接続先の Firestore DB は Cloud Run の環境変数 `FIRESTORE_DATABASE` で切り替える
 （未設定なら `(default)`）。
@@ -74,6 +74,14 @@ gcloud secrets versions add zuntalk-agent-prod-apns-key \
 `.p8` は環境非依存で、同じキーで sandbox / production の APNs 両方に送れる。
 投入した API キーは iOS の `Secrets.xcconfig`（`AGENT_API_KEY_DEV` / `AGENT_API_KEY_PROD`）
 にも設定する。
+
+OpenAI API キーも環境ごとの secret に投入する（未投入だと Cloud Run の起動に失敗する）。
+secret だけ先に作るには `terraform apply -target=module.agent_openai_key` を使う:
+
+```bash
+gcloud secrets versions add zuntalk-agent-dev-openai-key --data-file=- --project=sandbox-492513
+gcloud secrets versions add zuntalk-agent-prod-openai-key --data-file=- --project=sandbox-492513
+```
 
 その後 `agent/**` を main に push すると dev にデプロイする。prod は
 `.github/workflows/agent-deploy.yml` を手動実行して `environment=prod` を選択する。

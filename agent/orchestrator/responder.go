@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/takoikatakotako/ZunTalk/agent/llm"
 	"github.com/takoikatakotako/ZunTalk/agent/model"
-	"google.golang.org/genai"
 )
 
 const responderSystemPrompt = `あなたは東北ずん子のキャラクター「ずんだもん」なのだ。
@@ -20,24 +20,20 @@ const responderSystemPrompt = `あなたは東北ずん子のキャラクター�
 - emotion は返答内容に合う感情を neutral / happy / sad / surprised / troubled から1つ選ぶ。`
 
 // responseSchema は responder の出力（reply ＋ emotion）を強制する JSON スキーマ。
-func responseSchema() *genai.Schema {
-	return &genai.Schema{
-		Type: genai.TypeObject,
-		Properties: map[string]*genai.Schema{
-			"reply": {Type: genai.TypeString},
-			"emotion": {
-				Type: genai.TypeString,
-				Enum: []string{
-					model.EmotionNeutral,
-					model.EmotionHappy,
-					model.EmotionSad,
-					model.EmotionSurprised,
-					model.EmotionTroubled,
-				},
+func responseSchema() *llm.Schema {
+	return llm.Object(map[string]*llm.Schema{
+		"reply": {Type: "string"},
+		"emotion": {
+			Type: "string",
+			Enum: []string{
+				model.EmotionNeutral,
+				model.EmotionHappy,
+				model.EmotionSad,
+				model.EmotionSurprised,
+				model.EmotionTroubled,
 			},
 		},
-		Required: []string{"reply", "emotion"},
-	}
+	}, "reply", "emotion")
 }
 
 // Respond は端末から返ってきたツール実行結果を踏まえ、ずんだもん口調の最終応答（返答＋感情）を生成する。

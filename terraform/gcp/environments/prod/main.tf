@@ -1,8 +1,9 @@
 locals {
-  environment        = "prod"
-  agent_name         = "zuntalk-agent-${local.environment}"
-  api_key_secret_id  = "${local.agent_name}-api-key"
-  apns_key_secret_id = "${local.agent_name}-apns-key"
+  environment          = "prod"
+  agent_name           = "zuntalk-agent-${local.environment}"
+  api_key_secret_id    = "${local.agent_name}-api-key"
+  apns_key_secret_id   = "${local.agent_name}-apns-key"
+  openai_key_secret_id = "${local.agent_name}-openai-key"
   # Scheduler の OIDC トークンと dispatch エンドポイントの照合に使う audience。
   # Cloud Run の URL に依存させると自己参照になるため固定文字列にする。
   dispatch_audience = "${local.agent_name}-dispatch"
@@ -43,6 +44,7 @@ module "agent_runtime_service_account" {
   depends_on = [module.project_services]
 }
 
+# TODO: OpenAI 版イメージへの切り替えが済んだら削除する（旧イメージが Vertex AI を使うため残している）
 resource "google_project_iam_member" "agent_runtime_vertex" {
   project = var.project_id
   role    = "roles/aiplatform.user"
@@ -167,6 +169,22 @@ module "agent_apns_key" {
   depends_on = [module.project_services]
 }
 
+# OpenAI API キー。値は手動で投入する（TF には書かない）:
+#   gcloud secrets versions add zuntalk-agent-prod-openai-key --data-file=- --project sandbox-492513
+# バージョン未投入のまま Cloud Run をデプロイすると起動に失敗するので注意。
+module "agent_openai_key" {
+  source = "../../modules/secret-manager-secret"
+
+  project_id           = var.project_id
+  secret_id            = local.openai_key_secret_id
+  replication_location = var.region
+  accessor_members = [
+    "serviceAccount:${module.agent_runtime_service_account.email}",
+  ]
+
+  depends_on = [module.project_services]
+}
+
 # =============================================================================
 # Cloud Run
 # =============================================================================
@@ -184,8 +202,7 @@ module "agent_cloud_run" {
     APP_ENV            = local.environment
     GCP_PROJECT_ID     = var.project_id
     FIRESTORE_DATABASE = google_firestore_database.prod.name
-    VERTEX_LOCATION    = var.vertex_location
-    GEMINI_MODEL       = var.gemini_model
+    OPENAI_MODEL       = var.openai_model
     AGENT_DAILY_LIMIT  = tostring(var.agent_daily_limit)
 
     APNS_KEY_ID               = var.apns_key_id
@@ -203,6 +220,10 @@ module "agent_cloud_run" {
       secret_id = module.agent_apns_key.secret_id
       version   = "latest"
     }
+    OPENAI_API_KEY = {
+      secret_id = module.agent_openai_key.secret_id
+      version   = "latest"
+    }
   }
 
   invoker_members = ["allUsers"]
@@ -211,6 +232,7 @@ module "agent_cloud_run" {
     module.project_services,
     module.agent_api_key,
     module.agent_apns_key,
+    module.agent_openai_key,
     google_firestore_database.prod,
     google_project_iam_member.agent_runtime_vertex,
     google_project_iam_member.agent_runtime_datastore,

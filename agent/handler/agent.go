@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -15,6 +16,11 @@ import (
 // jst は利用回数の日次リセット境界（日本時間の0時）。
 var jst = time.FixedZone("JST", 9*60*60)
 
+// agentTimeout は /agent 1リクエスト全体の期限。
+// iOS（URLRequest の既定60秒）が待つのをやめる前に、必ずエラーを返せるようにする。
+// 雑談では planner と responder を続けて呼ぶため、両方でこの時間を分け合う。
+const agentTimeout = 45 * time.Second
+
 // AgentHandler は /agent と /health を処理する。
 type AgentHandler struct {
 	orch *orchestrator.Orchestrator
@@ -22,11 +28,12 @@ type AgentHandler struct {
 	store *store.Store
 	// dailyLimit は端末ごとの1日の /agent 呼び出し上限。0以下なら制限しない。
 	dailyLimit int
+	timeout    time.Duration
 }
 
 // NewAgentHandler は AgentHandler を生成する。
 func NewAgentHandler(o *orchestrator.Orchestrator, s *store.Store, dailyLimit int) *AgentHandler {
-	return &AgentHandler{orch: o, store: s, dailyLimit: dailyLimit}
+	return &AgentHandler{orch: o, store: s, dailyLimit: dailyLimit, timeout: agentTimeout}
 }
 
 // checkRateLimit は端末ごとの日次利用回数を加算し、上限超過なら false を返す。
@@ -70,6 +77,10 @@ func normalizeAgentDeviceID(deviceID string) string {
 //   - results あり → responder で最終応答を返す
 //   - results なし → planner で計画を立て、ツールがあれば端末に実行依頼、なければ即応答
 func (h *AgentHandler) HandleAgent(c echo.Context) error {
+	ctx, cancel := context.WithTimeout(c.Request().Context(), h.timeout)
+	defer cancel()
+	c.SetRequest(c.Request().WithContext(ctx))
+
 	var req model.AgentRequest
 	if err := c.Bind(&req); err != nil {
 		slog.Warn("Failed to bind request", "error", err)
@@ -86,7 +97,7 @@ func (h *AgentHandler) HandleAgent(c echo.Context) error {
 		})
 	}
 
-	// 端末ごとの日次利用回数制限（Vertex AI のコスト保護）。
+	// 端末ごとの日次利用回数制限（OpenAI API のコスト保護）。
 	// カウントは1巡目のみ。2巡目（ツール実行結果あり）を対象にすると
 	// 上限の境界で会話が途中で打ち切られてしまうため、常に通す。
 	if len(req.Results) == 0 && !h.checkRateLimit(c, req.DeviceID) {
@@ -95,8 +106,6 @@ func (h *AgentHandler) HandleAgent(c echo.Context) error {
 			Message: "今日はもうたくさんお話ししたのだ。また明日お話ししてほしいのだ〜",
 		})
 	}
-
-	ctx := c.Request().Context()
 
 	// 2巡目以降: 端末でのツール実行結果が来ている → 最終応答を生成。
 	if len(req.Results) > 0 {

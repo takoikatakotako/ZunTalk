@@ -35,12 +35,12 @@ ZunTalk/
 │   ├── model/             # データモデル
 │   ├── config/            # 環境変数管理
 │   └── Dockerfile         # Lambda Web Adapter使用
-├── agent/                  # ずんだもんエージェント（Go + Vertex AI / Cloud Run）
+├── agent/                  # ずんだもんエージェント（Go + OpenAI API / Cloud Run）
 ├── terraform/              # インフラ（IaC）
 │   ├── aws/               # AWS（既存バックエンド）
 │   │   ├── modules/       # 再利用可能モジュール（ecr, lambda）
 │   │   └── environments/  # 環境別設定（shared/dev/stg/prod）
-│   └── gcp/               # GCP（エージェント: Cloud Run + Vertex AI + WIF）
+│   └── gcp/               # GCP（エージェント: Cloud Run + WIF）
 ├── docs/                   # ドキュメント
 │   └── api/openapi.yaml   # OpenAPI仕様書
 └── .github/workflows/      # CI/CD

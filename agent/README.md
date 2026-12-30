@@ -2,15 +2,15 @@
 
 ずんだもんの「エージェントモード」用バックエンド。ユーザーの発話に対し、
 
-1. **planner**（Gemini）が必要なツール（カレンダー）を計画
+1. **planner**（OpenAI）が必要なツール（カレンダー）を計画
 2. **端末(iOS)** がその計画を実行（カレンダーは EventKit で端末内から読む）
-3. **responder**（Gemini）が結果を踏まえてずんだもん口調で応答
+3. **responder**（OpenAI）が結果を踏まえてずんだもん口調で応答
 
-を行う、AI オーケストレーション専任のサーバー（Go + Echo + Vertex AI）。
+を行う、AI オーケストレーション専任のサーバー（Go + Echo + OpenAI API）。
 
 > **セキュリティ方針**: ユーザーの個人データ（カレンダー等）はサーバーに保存しない。
 > ツールは端末内で実行し、AI 応答生成に必要な結果テキストだけをサーバーに渡す。
-> サーバーが持つ秘密は自分の GCP/Vertex 権限のみ。
+> サーバーが持つ秘密は自分の GCP 権限と OpenAI API キーのみ。
 
 ## 構成
 
@@ -18,7 +18,7 @@
 main.go                エントリーポイント（Echo / ルーティング）
 config/                環境変数の読み込み
 model/                 リクエスト・レスポンスの型
-llm/                   Vertex AI(Gemini) クライアントの薄いラッパ
+llm/                   OpenAI API クライアントの薄いラッパ
 handler/               HTTP ハンドラ
 orchestrator/          planner / responder（司令塔）
 ```
@@ -74,14 +74,14 @@ orchestrator/          planner / responder（司令塔）
 
 ## ローカル実行
 
-Vertex AI を呼ぶため Google Cloud の認証情報（ADC）が必要。
+Firestore を使うため Google Cloud の認証情報（ADC）と、OpenAI API キーが必要。
 
 ```bash
-# 1. ADC でログイン（Vertex 呼び出し用のキーレス認証）
+# 1. ADC でログイン（Firestore 用のキーレス認証）
 gcloud auth application-default login
 
 # 2. 環境変数
-cp .env.example .env   # GCP_PROJECT_ID を自分のプロジェクトに設定
+cp .env.example .env   # GCP_PROJECT_ID と OPENAI_API_KEY を設定
 
 # 3. 起動
 go run .
@@ -91,9 +91,6 @@ curl -XPOST localhost:8080/agent \
   -H 'Content-Type: application/json' \
   -d '{"message":"今日の予定を教えて"}'
 ```
-
-事前に対象プロジェクトで Vertex AI API を有効化しておくこと
-（`gcloud services enable aiplatform.googleapis.com`）。
 
 ## ビルド
 
