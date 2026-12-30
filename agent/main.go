@@ -28,16 +28,13 @@ func main() {
 	if cfg.GCPProjectID == "" {
 		log.Fatal("GCP_PROJECT_ID environment variable is required")
 	}
+	if cfg.OpenAIAPIKey == "" {
+		log.Fatal("OPENAI_API_KEY environment variable is required")
+	}
 
 	ctx := context.Background()
 
-	// Vertex AI(Gemini) クライアントを初期化（ADC でキーレス認証）。
-	gemini, err := llm.NewGemini(ctx, cfg.GCPProjectID, cfg.VertexLocation, cfg.GeminiModel)
-	if err != nil {
-		log.Fatalf("failed to init Gemini client: %v", err)
-	}
-
-	orch := orchestrator.New(gemini)
+	orch := orchestrator.New(llm.NewOpenAI(cfg.OpenAIAPIKey, cfg.OpenAIModel))
 
 	// Firestore（電話予約・端末トークンの保存先）を初期化（ADC でキーレス認証）。
 	st, err := store.New(ctx, cfg.GCPProjectID, cfg.FirestoreDatabase)

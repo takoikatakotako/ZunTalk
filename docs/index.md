@@ -17,7 +17,7 @@ VOICEVOX Coreでずんだもんの声を生成
 AWS Lambda（チャットAPI）+ GCP Cloud Run（エージェント・電話予約）でスケーラブルなバックエンド
 
 ### 🤖 エージェントモード
-Vertex AI（Gemini）が司令塔となり、EventKit カレンダー等の端末ツールを組み合わせて応答
+OpenAI API（gpt-6-luna）が司令塔となり、EventKit カレンダー等の端末ツールを組み合わせて応答
 
 ### 📞 電話予約
 指定時刻にずんだもんから VoIP 着信（Cloud Run + Firestore + Cloud Scheduler + APNs）
@@ -71,7 +71,7 @@ Vertex AI（Gemini）が司令塔となり、EventKit カレンダー等の端�
 - Go 1.24
 - Echo v4
 - AWS Lambda（チャットAPI）+ OpenAI API
-- GCP Cloud Run（エージェント・電話予約）+ Vertex AI（Gemini）
+- GCP Cloud Run（エージェント・電話予約）+ OpenAI API（gpt-6-luna）
 
 ### インフラ
 - AWS (Lambda, ECR, S3)

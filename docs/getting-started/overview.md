@@ -28,8 +28,8 @@
           ↓                    └───┬──────┬───────┘
    ┌─────────────┐                 ↓      ↓
    │  OpenAI API │           ┌─────────┐ ┌──────────┐
-   └─────────────┘           │Vertex AI│ │Firestore │
-                             │(Gemini) │ │+Scheduler│
+   └─────────────┘           │ OpenAI  │ │Firestore │
+                             │  API    │ │+Scheduler│
                              └─────────┘ └──────────┘
 ```
 
@@ -77,7 +77,7 @@
 - コスト効率的
 
 ### 5. エージェントモード
-- Vertex AI（Gemini）が発話から実行計画を立てる司令塔
+- OpenAI API（gpt-6-luna）が発話から実行計画を立てる司令塔
 - 端末側でツールを実行（カレンダーは EventKit で iOS 標準カレンダーを読み取り）
 - deviceId ごとの日次利用回数制限でコスト保護
 - 詳細は [agent/README.md](../../agent/README.md)
@@ -107,7 +107,7 @@ ZunTalk/
 │   ├── model/             # データモデル
 │   └── config/            # 環境変数管理
 ├── agent/                  # エージェント / 電話予約（Go / GCP Cloud Run）
-│   ├── orchestrator/      # planner / responder（Vertex AI）
+│   ├── orchestrator/      # planner / responder（OpenAI API）
 │   ├── handler/           # /agent, /devices, /calls, /internal/dispatch
 │   ├── store/             # Firestore アクセス
 │   └── apns/              # APNs VoIP push

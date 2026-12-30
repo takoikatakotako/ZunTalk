@@ -9,15 +9,15 @@ import (
 type Config struct {
 	// Port は HTTP サーバーの待ち受けポート。Cloud Run は PORT を注入する。
 	Port string
-	// GCPProjectID は Vertex AI を呼ぶ Google Cloud プロジェクトID。
+	// GCPProjectID は Firestore を使う Google Cloud プロジェクトID。
 	GCPProjectID string
 	// FirestoreDatabase は接続する Firestore データベースID。
 	// dev/prod で分離するために使う。空・未設定なら "(default)"。
 	FirestoreDatabase string
-	// VertexLocation は Vertex AI のリージョン（例: us-central1, asia-northeast1）。
-	VertexLocation string
-	// GeminiModel は使用する Gemini モデル名。
-	GeminiModel string
+	// OpenAIAPIKey は OpenAI API のキー。Secret Manager から環境変数で注入する。
+	OpenAIAPIKey string
+	// OpenAIModel は使用する OpenAI モデル名。
+	OpenAIModel string
 	// APIKey は /agent を保護する共有シークレット（X-Api-Key ヘッダーと照合）。
 	// 空の場合はローカル開発用に検証をスキップする。
 	APIKey string
@@ -44,8 +44,8 @@ func Load() *Config {
 		Port:              getEnv("PORT", "8080"),
 		GCPProjectID:      getEnv("GCP_PROJECT_ID", ""),
 		FirestoreDatabase: getEnv("FIRESTORE_DATABASE", "(default)"),
-		VertexLocation:    getEnv("VERTEX_LOCATION", "us-central1"),
-		GeminiModel:       getEnv("GEMINI_MODEL", "gemini-2.5-flash"),
+		OpenAIAPIKey:      getEnv("OPENAI_API_KEY", ""),
+		OpenAIModel:       getEnv("OPENAI_MODEL", "gpt-6-luna"),
 		APIKey:            getEnv("AGENT_API_KEY", ""),
 		AgentDailyLimit:   getEnvInt("AGENT_DAILY_LIMIT", 50),
 

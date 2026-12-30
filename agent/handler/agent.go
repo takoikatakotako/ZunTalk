@@ -86,7 +86,7 @@ func (h *AgentHandler) HandleAgent(c echo.Context) error {
 		})
 	}
 
-	// 端末ごとの日次利用回数制限（Vertex AI のコスト保護）。
+	// 端末ごとの日次利用回数制限（OpenAI API のコスト保護）。
 	// カウントは1巡目のみ。2巡目（ツール実行結果あり）を対象にすると
 	// 上限の境界で会話が途中で打ち切られてしまうため、常に通す。
 	if len(req.Results) == 0 && !h.checkRateLimit(c, req.DeviceID) {

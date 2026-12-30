@@ -10,16 +10,10 @@ variable "region" {
   default     = "asia-northeast1"
 }
 
-variable "vertex_location" {
-  description = "Vertex AI(Gemini) のロケーション。"
+variable "openai_model" {
+  description = "使用する OpenAI モデル名。"
   type        = string
-  default     = "us-central1"
-}
-
-variable "gemini_model" {
-  description = "使用する Gemini モデル名。"
-  type        = string
-  default     = "gemini-2.5-flash"
+  default     = "gpt-6-luna"
 }
 
 variable "agent_daily_limit" {
