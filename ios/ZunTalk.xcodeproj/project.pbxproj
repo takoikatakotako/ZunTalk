@@ -713,7 +713,7 @@
 			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 12.10.0;
+				minimumVersion = 13.3.0;
 			};
 		};
 		17F2A0002FCE390000000001 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
@@ -721,7 +721,7 @@
 			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 13.4.0;
+				minimumVersion = 13.13.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

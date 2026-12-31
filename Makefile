@@ -18,6 +18,7 @@ setup-voicevox: ## Download VOICEVOX resources from S3 and setup for iOS develop
 	@rm -rf ios/Voicevox/voicevox_onnxruntime.xcframework
 	@rsync -a libs/voicevox_core/voicevox_core-0.16.3/voicevox_core.xcframework ios/Voicevox/
 	@rsync -a libs/voicevox_onnxruntime-ios-xcframework/voicevox_onnxruntime-ios-xcframework-1.17.3/voicevox_onnxruntime.xcframework ios/Voicevox/
+	@./scripts/fix-voicevox-bundle-id.sh
 	@rsync -a libs/voicevox_core/voicevox_core-0.16.3/dict/open_jtalk_dic_utf_8-1.11 ios/ZunTalk/
 	@mkdir -p ios/ZunTalk/vvms
 	@cp libs/voicevox_core/voicevox_core-0.16.3/models/vvms/*.vvm ios/ZunTalk/vvms/
