@@ -101,21 +101,29 @@ func TestCreateChatCompletion_IgnoresRequestedModel(t *testing.T) {
 	}
 }
 
-// 最初の一言の要求（system のみ）にだけ、挨拶を促す指示を加える。
+// チャット画面の最初の一言の要求にだけ、挨拶を促す指示を加える。
 func TestCreateChatCompletion_AddsGreetingInstruction(t *testing.T) {
-	system := model.Message{Role: "system", Content: "あなたはずんだもんです。"}
+	system := func(content string) model.Message { return model.Message{Role: "system", Content: content} }
+	chat := system(chatSystemPrompt)
+	call := system(`あなたはずんだの妖精のずんだもんです。語尾に「なのだ」をつけ、親しみやすく楽しい口調で話してください。
+今は電話がかかってきて受け取ったところから会話を始めます。
+最初のセリフは必ず「電話を受けた感のある挨拶」にしてください。
+例: 「もしもし〜？ずんだもんなのだ！」、「は〜い、ずんだもんなのだ！」、「お電話ありがとうなのだ！」など。
+例を参考にしつつ、毎回少し違う言い回しにしてください。
+暴力的・攻撃的・不快な発言はしないでください。`)
+	custom := system("挨拶を省略して本題から始めてください。")
 	user := model.Message{Role: "user", Content: "こんにちは"}
-	assistant := model.Message{Role: "assistant", Content: "やっほー！"}
-	greeting := model.Message{Role: "system", Content: greetingInstruction}
 
 	tests := []struct {
 		name string
 		in   []model.Message
 		want []model.Message
 	}{
-		{"最初の一言", []model.Message{system}, []model.Message{system, greeting}},
-		{"ユーザーの発言あり", []model.Message{system, user}, []model.Message{system, user}},
-		{"返答のない通話の終了", []model.Message{system, assistant, system}, []model.Message{system, assistant, system}},
+		{"チャットの最初の一言", []model.Message{chat}, []model.Message{chat, system(greetingInstruction)}},
+		{"チャットの2回目以降", []model.Message{chat, user}, []model.Message{chat, user}},
+		{"電話の最初の一言", []model.Message{call}, []model.Message{call}},
+		{"任意の system 指示", []model.Message{custom}, []model.Message{custom}},
+		{"チャットの設定文に別の指示を追加", []model.Message{chat, custom}, []model.Message{chat, custom}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

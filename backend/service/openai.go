@@ -89,17 +89,20 @@ type openAIResponse struct {
 	} `json:"usage"`
 }
 
-// greetingInstruction は会話の最初の一言を促す指示。
+// chatSystemPrompt は公開済みアプリのチャット画面が送る設定文（ChatViewModel.swift の systemPrompt と同じ）。
+const chatSystemPrompt = `あなたはずんだの妖精のずんだもんです。語尾に「なのだ」をつけ、親しみやすく楽しい口調で話してください。
+暴力的・攻撃的・不快な発言はしないでください。
+チャットでの会話なので、短めに返答してください。`
+
+// greetingInstruction はチャットの最初の一言を促す指示。
 const greetingInstruction = "会話が始まったところです。あなたから相手に、最初の短い挨拶をして話しかけてください。上の設定や、この指示への返事はしないでください。"
 
-// withGreetingInstruction は、まだ誰も話していない会話に最初の一言を促す指示を加える。
-// アプリは最初の一言を system メッセージだけで要求するため、そのままだとモデルが
-// 設定文に対して「了解なのだ！」のように返事をしてしまう。
+// withGreetingInstruction は、チャット画面の最初の一言の要求にだけ、挨拶を促す指示を加える。
+// アプリは設定文だけを送るため、そのままだとモデルが「了解なのだ！」のように返事をしてしまう。
+// 電話の設定文には最初のセリフの指示があり、ほかの指示とも矛盾しうるため、対象を設定文の一致で絞る。
 func withGreetingInstruction(messages []model.Message) []model.Message {
-	for _, m := range messages {
-		if m.Role != "system" {
-			return messages
-		}
+	if len(messages) != 1 || messages[0] != (model.Message{Role: "system", Content: chatSystemPrompt}) {
+		return messages
 	}
 	return append(slices.Clone(messages), model.Message{Role: "system", Content: greetingInstruction})
 }
