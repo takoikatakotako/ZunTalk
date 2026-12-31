@@ -61,7 +61,7 @@ ZunTalk/
 - **テスト**: Swift Testing framework
 
 ### バックエンド
-- **言語**: Go 1.24
+- **言語**: Go 1.27
 - **フレームワーク**: Echo v4
 - **実行環境**: AWS Lambda（Lambda Web Adapter）
 - **AI**: OpenAI API

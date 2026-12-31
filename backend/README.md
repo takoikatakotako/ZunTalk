@@ -10,7 +10,7 @@ ZunTalkのバックエンドAPI（Go + Echo）
 
 ## 必要要件
 
-- Go 1.21以上
+- Go 1.27以上
 - OpenAI APIキー
 - (オプション) Docker
 

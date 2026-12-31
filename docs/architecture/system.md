@@ -69,7 +69,7 @@
 - エラーハンドリング
 
 #### 技術スタック
-- **言語**: Go 1.24
+- **言語**: Go 1.27
 - **フレームワーク**: Echo v4
 - **実行環境**: AWS Lambda + Lambda Web Adapter
 - **デプロイ**: Docker + ECR
@@ -88,7 +88,7 @@
 - **電話予約**: Firestore に予約を保存し、Cloud Scheduler（毎分）→ `/internal/dispatch` → APNs VoIP push → iOS の PushKit/CallKit で着信（秒精度）
 
 #### 技術スタック
-- **言語**: Go 1.24 + Echo v4
+- **言語**: Go 1.27 + Echo v4
 - **実行環境**: Cloud Run（`zuntalk-agent-dev` / `zuntalk-agent-prod`）
 - **AI**: OpenAI API（gpt-6-luna、キーは Secret Manager）
 - **データストア**: Firestore（devices / scheduledCalls / agentUsage）。接続先DBは `FIRESTORE_DATABASE` で切り替え、dev は `(default)`・prod は `zuntalk-prod` でデータ分離
