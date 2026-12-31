@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/hashicorp/go-retryablehttp"
@@ -88,6 +89,21 @@ type openAIResponse struct {
 	} `json:"usage"`
 }
 
+// greetingInstruction は会話の最初の一言を促す指示。
+const greetingInstruction = "会話が始まったところです。あなたから相手に、最初の短い挨拶をして話しかけてください。上の設定や、この指示への返事はしないでください。"
+
+// withGreetingInstruction は、まだ誰も話していない会話に最初の一言を促す指示を加える。
+// アプリは最初の一言を system メッセージだけで要求するため、そのままだとモデルが
+// 設定文に対して「了解なのだ！」のように返事をしてしまう。
+func withGreetingInstruction(messages []model.Message) []model.Message {
+	for _, m := range messages {
+		if m.Role != "system" {
+			return messages
+		}
+	}
+	return append(slices.Clone(messages), model.Message{Role: "system", Content: greetingInstruction})
+}
+
 func (s *OpenAIService) CreateChatCompletion(ctx context.Context, req *model.ChatRequest) (*model.ChatResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
@@ -101,7 +117,7 @@ func (s *OpenAIService) CreateChatCompletion(ctx context.Context, req *model.Cha
 	// OpenAI APIリクエストの構築
 	openAIReq := openAIRequest{
 		Model:               chatModel,
-		Messages:            req.Messages,
+		Messages:            withGreetingInstruction(req.Messages),
 		MaxCompletionTokens: maxTokens,
 		// 音声会話の応答速度を優先して推論を切る。temperature は none のときだけ指定できる。
 		ReasoningEffort: "none",

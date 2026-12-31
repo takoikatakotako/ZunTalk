@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -97,6 +98,43 @@ func TestCreateChatCompletion_IgnoresRequestedModel(t *testing.T) {
 	}
 	if _, ok := got["max_tokens"]; ok {
 		t.Error("deprecated max_tokens should not be sent")
+	}
+}
+
+// 最初の一言の要求（system のみ）にだけ、挨拶を促す指示を加える。
+func TestCreateChatCompletion_AddsGreetingInstruction(t *testing.T) {
+	system := model.Message{Role: "system", Content: "あなたはずんだもんです。"}
+	user := model.Message{Role: "user", Content: "こんにちは"}
+	assistant := model.Message{Role: "assistant", Content: "やっほー！"}
+	greeting := model.Message{Role: "system", Content: greetingInstruction}
+
+	tests := []struct {
+		name string
+		in   []model.Message
+		want []model.Message
+	}{
+		{"最初の一言", []model.Message{system}, []model.Message{system, greeting}},
+		{"ユーザーの発言あり", []model.Message{system, user}, []model.Message{system, user}},
+		{"返答のない通話の終了", []model.Message{system, assistant, system}, []model.Message{system, assistant, system}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got openAIRequest
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+					t.Error(err)
+				}
+				json.NewEncoder(w).Encode(newSuccessResponse())
+			}))
+			defer server.Close()
+
+			if _, err := newTestService(server.URL).CreateChatCompletion(context.Background(), &model.ChatRequest{Messages: tt.in}); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !slices.Equal(got.Messages, tt.want) {
+				t.Errorf("messages = %+v, want %+v", got.Messages, tt.want)
+			}
+		})
 	}
 }
 
