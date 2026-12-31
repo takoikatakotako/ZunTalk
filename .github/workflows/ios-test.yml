@@ -62,10 +62,7 @@ jobs:
           ls -la libs/voicevox_onnxruntime-ios-xcframework/voicevox_onnxruntime-ios-xcframework-1.17.3/
           rsync -a libs/voicevox_onnxruntime-ios-xcframework/voicevox_onnxruntime-ios-xcframework-1.17.3/voicevox_onnxruntime.xcframework ios/Voicevox/
 
-          # 配布物の Bundle ID は "_" を含み、Xcode 26 の検証で弾かれるため "-" に直す
-          for plist in ios/Voicevox/voicevox_onnxruntime.xcframework/*/voicevox_onnxruntime.framework/Info.plist; do
-            /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier jp.hiroshiba.voicevox.voicevox-onnxruntime" "$plist"
-          done
+          ./scripts/fix-voicevox-bundle-id.sh
 
           # Open JTalk辞書を配置
           echo "Copying Open JTalk dictionary..."
