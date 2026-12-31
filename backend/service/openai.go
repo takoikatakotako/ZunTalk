@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/hashicorp/go-retryablehttp"
@@ -88,6 +89,24 @@ type openAIResponse struct {
 	} `json:"usage"`
 }
 
+// chatSystemPrompt は公開済みアプリのチャット画面が送る設定文（ChatViewModel.swift の systemPrompt と同じ）。
+const chatSystemPrompt = `あなたはずんだの妖精のずんだもんです。語尾に「なのだ」をつけ、親しみやすく楽しい口調で話してください。
+暴力的・攻撃的・不快な発言はしないでください。
+チャットでの会話なので、短めに返答してください。`
+
+// greetingInstruction はチャットの最初の一言を促す指示。
+const greetingInstruction = "会話が始まったところです。あなたから相手に、最初の短い挨拶をして話しかけてください。上の設定や、この指示への返事はしないでください。"
+
+// withGreetingInstruction は、チャット画面の最初の一言の要求にだけ、挨拶を促す指示を加える。
+// アプリは設定文だけを送るため、そのままだとモデルが「了解なのだ！」のように返事をしてしまう。
+// 電話の設定文には最初のセリフの指示があり、ほかの指示とも矛盾しうるため、対象を設定文の一致で絞る。
+func withGreetingInstruction(messages []model.Message) []model.Message {
+	if len(messages) != 1 || messages[0] != (model.Message{Role: "system", Content: chatSystemPrompt}) {
+		return messages
+	}
+	return append(slices.Clone(messages), model.Message{Role: "system", Content: greetingInstruction})
+}
+
 func (s *OpenAIService) CreateChatCompletion(ctx context.Context, req *model.ChatRequest) (*model.ChatResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
@@ -101,7 +120,7 @@ func (s *OpenAIService) CreateChatCompletion(ctx context.Context, req *model.Cha
 	// OpenAI APIリクエストの構築
 	openAIReq := openAIRequest{
 		Model:               chatModel,
-		Messages:            req.Messages,
+		Messages:            withGreetingInstruction(req.Messages),
 		MaxCompletionTokens: maxTokens,
 		// 音声会話の応答速度を優先して推論を切る。temperature は none のときだけ指定できる。
 		ReasoningEffort: "none",
