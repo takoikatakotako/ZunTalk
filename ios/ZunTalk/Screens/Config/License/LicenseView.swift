@@ -37,6 +37,29 @@ struct LicenseView: View {
 
             Section {
                 VStack(alignment: .leading, spacing: 8) {
+                    Text("ずんずんPJ番号：1114")
+                        .font(.headline)
+
+                    Text("東北ずん子・ずんだもんプロジェクトのキャラクターを、小口電子データライセンスに登録して使用しています。")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+
+                    Link(destination: URL(string: "https://zunko.jp/")!) {
+                        HStack {
+                            Text("東北ずん子・ずんだもん公式サイト")
+                            Spacer()
+                            Image(systemName: "arrow.up.right.square")
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            } header: {
+                Text("キャラクター")
+            }
+
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
                     Text("坂本アヒル様")
                         .font(.headline)
 

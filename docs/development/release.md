@@ -87,6 +87,7 @@ git push origin ios/v{version}
 1. TestFlight で動作確認（必要に応じて社内/外部テスト）
 2. App Store Connect で新しいバージョンを作成
 3. スクリーンショット、説明文、「このバージョンの新機能」を更新
+   - 説明文に「ずんずんPJ番号：1114」（小口電子データライセンスの登録番号、App Store 分）が入っていることを確認
 4. 審査に提出
 
 > TestFlight 配信ビルドは `sandboxReceipt` 判定で自動的にテスト広告を表示します。実広告が出るのは App Store 公開ビルドのみです。
