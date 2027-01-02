@@ -26,23 +26,21 @@ enum ZundamonExpression {
         }
     }
 
-    /// この表情で使う標準モーフ値。
+    /// この表情で使うモーフ値（名前は zundamon.glb のシェイプキー）。
     var morphWeights: [String: CGFloat] {
         switch self {
-        case .idle:
-            return ["Fun": 0.45]
-        case .neutral:
-            return [:]
+        case .idle, .neutral:
+            return ["EA_relaxed_mouth": 0.5]
         case .thinking:
-            return ["ジト目1": 0.6]
+            return ["EA_relaxed_eye": 0.6, "EA_brow_sad": 0.4]
         case .happy:
-            return ["Joy": 1.0]
+            return ["EA_happy_eye": 1.0, "EA_happy_mouth": 1.0, "EA_brow_happy": 1.0]
         case .sad:
-            return ["Sorrow": 1.0, "涙": 0.6]
+            return ["EA_sad_eye": 1.0, "EA_sad_mouth": 1.0, "EA_brow_sad": 1.0]
         case .surprised:
-            return ["見開き白目": 1.0]
+            return ["EA_surprised_eye": 1.0, "EA_surprised_mouth": 1.0, "EA_brow_surprised": 1.0]
         case .troubled:
-            return ["困り眉1": 1.0]
+            return ["EA_brow_sad": 1.0, "EA_sad_mouth": 0.5]
         }
     }
 

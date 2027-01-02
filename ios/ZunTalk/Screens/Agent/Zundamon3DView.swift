@@ -20,8 +20,6 @@ struct Zundamon3DView: View {
     var appliesExpressionMorphs = true
     var manualMorphWeights: [String: CGFloat] = [:]
     var manualMorphScale: CGFloat = 1
-    var eyeDebugMode: ZundamonEyeDebugMode = .normal
-    var eyeDepthOffset: CGFloat = 0
     @Binding var status: ZundamonModelStatus
 
     @State private var scene: SCNScene?
@@ -47,8 +45,6 @@ struct Zundamon3DView: View {
         .onChange(of: appliesExpressionMorphs) { _, newValue in rig.appliesExpressionMorphs = newValue }
         .onChange(of: manualMorphWeights) { _, newValue in rig.manualMorphWeights = newValue }
         .onChange(of: manualMorphScale) { _, newValue in rig.manualMorphScale = newValue }
-        .onChange(of: eyeDebugMode) { _, newValue in rig.eyeDebugMode = newValue }
-        .onChange(of: eyeDepthOffset) { _, newValue in rig.eyeDepthOffset = newValue }
     }
 
     private func loadIfNeeded() {
@@ -59,8 +55,6 @@ struct Zundamon3DView: View {
         let appliesExpressionMorphs = appliesExpressionMorphs
         let morphWeights = manualMorphWeights
         let morphScale = manualMorphScale
-        let eyeDebugMode = eyeDebugMode
-        let eyeDepthOffset = eyeDepthOffset
         DispatchQueue.global(qos: .userInitiated).async {
             guard let url = Bundle.main.url(forResource: "zundamon", withExtension: "glb") else {
                 print("⚠️ zundamon.glb が見つからないのだ")
@@ -80,8 +74,6 @@ struct Zundamon3DView: View {
                     rig.appliesExpressionMorphs = appliesExpressionMorphs
                     rig.manualMorphWeights = morphWeights
                     rig.manualMorphScale = morphScale
-                    rig.eyeDebugMode = eyeDebugMode
-                    rig.eyeDepthOffset = eyeDepthOffset
                     scene = model.scene
                     pov = cam
                     status = .loaded
@@ -102,7 +94,7 @@ struct Zundamon3DView: View {
         let fieldOfView: CGFloat
         switch framing {
         case .face:
-            targetY = hi.y - height * 0.08 // 顔（目〜額）あたり。少し上を見て頭・耳まで入れる。
+            targetY = hi.y - height * 0.16 // 顔（目〜額）あたり。少し上を見て頭・耳まで入れる。
             distance = height * 0.72
             fieldOfView = 35
         case .fullBody:
@@ -117,9 +109,8 @@ struct Zundamon3DView: View {
         camera.zNear = 0.01
         camera.zFar = 100
         cameraNode.camera = camera
-        // 正面は -Z 側。前面(min z)からさらに前へ置き、向きを 180°回して +Z（モデル方向）を見る。
-        cameraNode.position = SCNVector3(cx, targetY, lo.z - distance)
-        cameraNode.eulerAngles = SCNVector3(0, Float.pi, 0)
+        // VRM 1.0 のモデルは +Z を向く。前面(max z)からさらに前へ置き、既定の向き（-Z）でモデルを見る。
+        cameraNode.position = SCNVector3(cx, targetY, hi.z + distance)
         return cameraNode
     }
 }
@@ -163,14 +154,6 @@ enum ZundamonFraming {
     case fullBody
 }
 
-enum ZundamonEyeDebugMode: String, CaseIterable, Identifiable {
-    case normal = "通常"
-    case highlighted = "赤表示"
-    case hidden = "非表示"
-
-    var id: String { rawValue }
-}
-
 /// SceneView の delegate 兼モーフ駆動リグ。毎フレーム呼ばれる `updateAtTime` で
 /// 表情・口パク・まばたき・揺れを反映する（これにより連続描画も保証される）。
 final class SceneRig: NSObject, SCNSceneRendererDelegate, ObservableObject {
@@ -181,47 +164,24 @@ final class SceneRig: NSObject, SCNSceneRendererDelegate, ObservableObject {
     var appliesExpressionMorphs = true
     var manualMorphWeights: [String: CGFloat] = [:]
     var manualMorphScale: CGFloat = 1
-    var eyeDebugMode: ZundamonEyeDebugMode = .normal
-    var eyeDepthOffset: CGFloat = 0
 
     private struct NamedMorpher {
         let morpher: SCNMorpher
         let targetIndexByName: [String: Int]
     }
 
-    private struct EyeNodeState {
-        weak var node: SCNNode?
-        let baseZ: Float
-        let material: SCNMaterial
-        let diffuseContents: Any?
-        let emissionContents: Any?
-        let transparency: CGFloat
-    }
-
     private struct PoseNodeState {
         weak var node: SCNNode?
-        let baseEulerAngles: SCNVector3
+        let baseOrientation: simd_quatf
+        let parentOrientation: simd_quatf
     }
 
     private var morphers: [NamedMorpher] = []
-    private var eyeNodeStates: [EyeNodeState] = []
     private var upperBodyPoseNodes: [String: PoseNodeState] = [:]
     private weak var modelRoot: SCNNode?
 
-    /// 毎フレーム一旦 0 に戻すモーフ。idle の見た目がモデル初期値に引きずられないよう広めに含める。
-    private let resetMorphs = [
-        "Joy", "Angry", "Sorrow", "Fun",
-        "怒り眉", "上がり眉", "困り眉1", "困り眉2",
-        "普通目2", "普通目3", "ジト目1", "ジト目2", "ジト白目", "見開き白目",
-        "なごみ目", "にっこり", "にっこり2", "まばたき", "キャッチライト", "〇〇", "UU", "＞＜",
-        "涙", "汗", "汗2", "ほっぺ", "ほっぺ赤め", "青ざめ", "かげり",
-        "A", "I", "U", "E", "O", "Blink", "Blink_L", "Blink_R",
-        "むー", "お", "んー", "んへー", "んあー", "△", "むふ", "ほー", "ほあ", "ほあー"
-    ]
-
     func attach(to scene: SCNScene) {
         morphers.removeAll()
-        eyeNodeStates.removeAll()
         scene.rootNode.enumerateChildNodes { node, _ in
             if let m = node.morpher, !m.targets.isEmpty {
                 let targetIndexByName = Dictionary(
@@ -234,52 +194,48 @@ final class SceneRig: NSObject, SCNSceneRendererDelegate, ObservableObject {
                     targetIndexByName: targetIndexByName
                 ))
             }
-            if let material = node.geometry?.firstMaterial, material.name == "Eye" {
-                self.eyeNodeStates.append(EyeNodeState(
-                    node: node,
-                    baseZ: node.position.z,
-                    material: material,
-                    diffuseContents: material.diffuse.contents,
-                    emissionContents: material.emission.contents,
-                    transparency: material.transparency
-                ))
-            }
         }
         resetAllMorphs()
         modelRoot = scene.rootNode.childNode(withName: "modelRoot", recursively: false)
+        let restParents = Dictionary(uniqueKeysWithValues: ["chest", "upperChest", "neck", "head"].compactMap { name in
+            poseState(for: name, in: scene).map { (name, $0.parentOrientation) }
+        })
         applyStandingPose(in: scene)
-        captureUpperBodyPoseNodes(in: scene)
+        captureUpperBodyPoseNodes(in: scene, restParents: restParents)
     }
 
     // 毎フレーム呼ばれる。
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
         applyBodyMotion(time: time)
-        applyEyeDebug()
 
         guard !morphers.isEmpty else { return }
 
         // 表情
         resetAllMorphs()
         if appliesExpressionMorphs {
-            for (name, weight) in expression.morphWeights {
-                setWeight(weight, forTargetNamed: name)
-            }
+            applyMorphs(expression.morphWeights)
         }
+        applyMorphs(manualMorphWeights, scale: manualMorphScale)
 
-        for (name, weight) in manualMorphWeights where weight > 0 {
-            setWeight(weight * manualMorphScale, forTargetNamed: name)
-        }
-
-        // 口パク（喋り中だけ A を開閉）
+        // 口パク（喋り中だけ「あ」の口を開閉）
         if speaking {
             let open = CGFloat(sin(time * 18) * 0.5 + 0.5) * 0.6
-            setWeight(open, forTargetNamed: "A")
+            setWeight(open, forTargetNamed: "EA_aa")
+        }
+    }
+
+    /// 口の表情と口パクが重なると口が崩れるので、喋っている間は目と眉だけで感情を出す。
+    private func applyMorphs(_ weights: [String: CGFloat], scale: CGFloat = 1) {
+        for (name, weight) in weights where weight > 0 && !(speaking && name.hasSuffix("_mouth")) {
+            setWeight(weight * scale, forTargetNamed: name)
         }
     }
 
     private func resetAllMorphs() {
-        for name in resetMorphs {
-            setWeight(0, forTargetNamed: name)
+        for namedMorpher in morphers {
+            for index in namedMorpher.morpher.targets.indices {
+                namedMorpher.morpher.setWeight(0, forTargetAt: index)
+            }
         }
     }
 
@@ -313,66 +269,67 @@ final class SceneRig: NSObject, SCNSceneRendererDelegate, ObservableObject {
         let breath = Float(sin(time * 1.45) * (0.010 + talkBoost * 0.004))
         let nod = Float(sin(time * 0.92) * (0.012 + talkBoost * 0.006))
 
-        applyPoseOffset("Chest", x: breath, y: bodySway * 0.28, z: bodySway * 0.55)
-        applyPoseOffset("Upper_Chest", x: breath * 1.2, y: bodySway * 0.38, z: bodySway * 0.72)
-        applyPoseOffset("Neck", x: nod, y: -bodySway * 0.18, z: -bodySway * 0.25)
-        applyPoseOffset("Head", x: nod * 0.8, y: -bodySway * 0.22, z: -bodySway * 0.18)
+        applyPoseOffset("chest", x: breath, y: bodySway * 0.28, z: bodySway * 0.55)
+        applyPoseOffset("upperChest", x: breath * 1.2, y: bodySway * 0.38, z: bodySway * 0.72)
+        applyPoseOffset("neck", x: nod, y: -bodySway * 0.18, z: -bodySway * 0.25)
+        applyPoseOffset("head", x: nod * 0.8, y: -bodySway * 0.22, z: -bodySway * 0.18)
     }
 
     private func applyPoseOffset(_ nodeName: String, x: Float, y: Float, z: Float) {
         guard let state = upperBodyPoseNodes[nodeName], let node = state.node else { return }
-        node.eulerAngles = SCNVector3(
-            state.baseEulerAngles.x + x,
-            state.baseEulerAngles.y + y,
-            state.baseEulerAngles.z + z
+        node.simdOrientation = Self.localOrientation(rotation: simd_float3(x, y, z), state: state)
+    }
+
+    /// 腕を下ろした立ちポーズ。回転はモデル座標系（+Z が正面、+X が本人の左）で指定する。
+    private func applyStandingPose(in scene: SCNScene) {
+        let pose: [(name: String, rotation: simd_float3)] = [
+            ("shoulder.L", simd_float3(0, 0, -0.12)),
+            ("upper_arm.L", simd_float3(0.10, 0.08, -1.02)),
+            ("lower_arm.L", simd_float3(0, 0, -0.12)),
+            ("hand.L", simd_float3(0, 0, 0.10)),
+            ("shoulder.R", simd_float3(0, 0, 0.12)),
+            ("upper_arm.R", simd_float3(0.10, -0.08, 1.02)),
+            ("lower_arm.R", simd_float3(0, 0, 0.12)),
+            ("hand.R", simd_float3(0, 0, -0.10)),
+            ("chest", simd_float3(0.03, 0, 0)),
+            ("upperChest", simd_float3(0.04, 0, 0))
+        ]
+        // 親を回す前の向きを基準にするため、全ボーンの状態を先に取る。
+        let states = pose.compactMap { bone in
+            poseState(for: bone.name, in: scene).map { (state: $0, rotation: bone.rotation) }
+        }
+        for (state, rotation) in states {
+            state.node?.simdOrientation = Self.localOrientation(rotation: rotation, state: state)
+        }
+    }
+
+    /// 上半身の揺れの基準にする向きを覚える。`restParents` は立ちポーズを付ける前の親の向き。
+    private func captureUpperBodyPoseNodes(in scene: SCNScene, restParents: [String: simd_quatf]) {
+        upperBodyPoseNodes.removeAll()
+        for (name, parent) in restParents {
+            guard let node = scene.rootNode.childNode(withName: name, recursively: true) else { continue }
+            upperBodyPoseNodes[name] = PoseNodeState(
+                node: node,
+                baseOrientation: node.simdOrientation,
+                parentOrientation: parent
+            )
+        }
+    }
+
+    private func poseState(for name: String, in scene: SCNScene) -> PoseNodeState? {
+        guard let node = scene.rootNode.childNode(withName: name, recursively: true) else { return nil }
+        return PoseNodeState(
+            node: node,
+            baseOrientation: node.simdOrientation,
+            parentOrientation: node.parent?.simdWorldOrientation ?? simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
         )
     }
 
-    private func applyStandingPose(in scene: SCNScene) {
-        setEulerAngles("Shoulder.L", in: scene, x: 0.0, y: 0.0, z: 0.12)
-        setEulerAngles("Upper_Arm.L", in: scene, x: -0.10, y: 0.08, z: 1.28)
-        setEulerAngles("Lower_Arm.L", in: scene, x: 0.0, y: 0.0, z: 0.18)
-        setEulerAngles("Hand.L", in: scene, x: 0.0, y: 0.0, z: -0.10)
-
-        setEulerAngles("Shoulder.R", in: scene, x: 0.0, y: 0.0, z: -0.12)
-        setEulerAngles("Upper_Arm.R", in: scene, x: -0.10, y: -0.08, z: -1.28)
-        setEulerAngles("Lower_Arm.R", in: scene, x: 0.0, y: 0.0, z: -0.18)
-        setEulerAngles("Hand.R", in: scene, x: 0.0, y: 0.0, z: 0.10)
-
-        setEulerAngles("Chest", in: scene, x: -0.03, y: 0.0, z: 0.0)
-        setEulerAngles("Upper_Chest", in: scene, x: -0.04, y: 0.0, z: 0.0)
-    }
-
-    private func captureUpperBodyPoseNodes(in scene: SCNScene) {
-        upperBodyPoseNodes.removeAll()
-        for name in ["Chest", "Upper_Chest", "Neck", "Head"] {
-            guard let node = scene.rootNode.childNode(withName: name, recursively: true) else { continue }
-            upperBodyPoseNodes[name] = PoseNodeState(node: node, baseEulerAngles: node.eulerAngles)
-        }
-    }
-
-    private func setEulerAngles(_ nodeName: String, in scene: SCNScene, x: Float, y: Float, z: Float) {
-        guard let node = scene.rootNode.childNode(withName: nodeName, recursively: true) else { return }
-        node.eulerAngles = SCNVector3(x, y, z)
-    }
-
-    private func applyEyeDebug() {
-        for state in eyeNodeStates {
-            state.node?.position.z = state.baseZ + Float(eyeDepthOffset)
-            switch eyeDebugMode {
-            case .normal:
-                state.material.diffuse.contents = state.diffuseContents
-                state.material.emission.contents = state.emissionContents
-                state.material.transparency = state.transparency
-            case .highlighted:
-                state.material.diffuse.contents = UIColor.systemRed
-                state.material.emission.contents = UIColor.systemRed
-                state.material.transparency = 1
-            case .hidden:
-                state.material.diffuse.contents = state.diffuseContents
-                state.material.emission.contents = state.emissionContents
-                state.material.transparency = 0
-            }
-        }
+    /// モデル座標系での回転を、ボーン固有の初期の向きを保ったままローカルの向きに変換する。
+    private static func localOrientation(rotation: simd_float3, state: PoseNodeState) -> simd_quatf {
+        let quaternion = simd_quatf(angle: rotation.z, axis: simd_float3(0, 0, 1))
+            * simd_quatf(angle: rotation.y, axis: simd_float3(0, 1, 0))
+            * simd_quatf(angle: rotation.x, axis: simd_float3(1, 0, 0))
+        return state.parentOrientation.inverse * quaternion * state.parentOrientation * state.baseOrientation
     }
 }
