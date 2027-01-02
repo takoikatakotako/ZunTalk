@@ -213,20 +213,21 @@ final class SceneRig: NSObject, SCNSceneRendererDelegate, ObservableObject {
         // 表情
         resetAllMorphs()
         if appliesExpressionMorphs {
-            // 口の表情と口パクが重なると口が崩れるので、喋っている間は目と眉だけで感情を出す。
-            for (name, weight) in expression.morphWeights where !(speaking && name.hasSuffix("_mouth")) {
-                setWeight(weight, forTargetNamed: name)
-            }
+            applyMorphs(expression.morphWeights)
         }
-
-        for (name, weight) in manualMorphWeights where weight > 0 {
-            setWeight(weight * manualMorphScale, forTargetNamed: name)
-        }
+        applyMorphs(manualMorphWeights, scale: manualMorphScale)
 
         // 口パク（喋り中だけ「あ」の口を開閉）
         if speaking {
             let open = CGFloat(sin(time * 18) * 0.5 + 0.5) * 0.6
             setWeight(open, forTargetNamed: "EA_aa")
+        }
+    }
+
+    /// 口の表情と口パクが重なると口が崩れるので、喋っている間は目と眉だけで感情を出す。
+    private func applyMorphs(_ weights: [String: CGFloat], scale: CGFloat = 1) {
+        for (name, weight) in weights where weight > 0 && !(speaking && name.hasSuffix("_mouth")) {
+            setWeight(weight * scale, forTargetNamed: name)
         }
     }
 
