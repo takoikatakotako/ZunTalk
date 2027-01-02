@@ -41,6 +41,21 @@ open ios/ZunTalk.xcodeproj
 - Go 1.27以上
 - Echo v4
 
+## ずんだもんの3Dモデル
+
+`ios/ZunTalk/Resources/Zundamon/zundamon.glb` は、かびごん小野が制作したオリジナルの3Dモデルです（VRM 1.0）。
+
+- モデルファイルの再配布は禁止です。
+- 利用するときは、クレジット（かびごん小野）を表記してください。
+- その他の条件は、ファイルに埋め込まれた VRM のライセンス情報と [VRM Public License 1.0](https://vrm.dev/licenses/1.0/) に従ってください。
+- ずんだもんは東北ずん子・ずんだもんプロジェクトのキャラクターです。[公式ガイドライン](https://zunko.jp/guideline.html)も守ってください。
+
+モデルを更新するときは、書き出した VRM からアプリ用のファイルを作ります（テクスチャを 2048px の JPEG に変換）。
+
+```bash
+scripts/build-zundamon-model.py path/to/ずんだもん.vrm
+```
+
 ## Mermaidフローチャートテンプレート
 
 ### 基本的なアルゴリズムフローチャート

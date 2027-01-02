@@ -10,9 +10,6 @@ struct ZundamonExpressionDebugView: View {
     @State private var morphWeights: [String: CGFloat] = [:]
     @State private var outputText = ""
     @State private var manualMorphScale: CGFloat = 1
-    @State private var eyeDebugMode: ZundamonEyeDebugMode = .normal
-    @State private var eyeDepthOffset: CGFloat = 0
-    @State private var suppressNextExpressionSync = false
 
     private let expressionOptions: [(label: String, value: ZundamonExpression)] = [
         ("idle", .idle),
@@ -25,10 +22,15 @@ struct ZundamonExpressionDebugView: View {
     ]
 
     private let morphGroups: [(title: String, names: [String])] = [
-        ("VRM標準", ["Joy", "Fun", "Angry", "Sorrow", "Blink", "Blink_L", "Blink_R"]),
-        ("目", ["普通目2", "普通目3", "ジト目1", "ジト目2", "ジト白目", "見開き白目", "なごみ目", "にっこり", "にっこり2", "まばたき", "キャッチライト", "〇〇", "UU", "＞＜"]),
-        ("眉・感情", ["怒り眉", "上がり眉", "困り眉1", "困り眉2", "涙", "汗", "汗2", "ほっぺ", "ほっぺ赤め", "青ざめ", "かげり"]),
-        ("口", ["A", "I", "U", "E", "O", "むー", "お", "んー", "んへー", "んあー", "△", "むふ", "ほー", "ほあ", "ほあー"])
+        ("目", [
+            "EA_blink", "EA_blink_L", "EA_blink_R", "EA_blink_smile", "EA_blink_smile_L", "EA_blink_smile_R",
+            "EA_happy_eye", "EA_angry_eye", "EA_sad_eye", "EA_relaxed_eye", "EA_surprised_eye"
+        ]),
+        ("眉", ["EA_brow_happy", "EA_brow_angry", "EA_brow_sad", "EA_brow_relaxed", "EA_brow_surprised"]),
+        ("口", [
+            "EA_aa", "EA_ih", "EA_ou", "EA_ee", "EA_oh",
+            "EA_happy_mouth", "EA_angry_mouth", "EA_sad_mouth", "EA_relaxed_mouth", "EA_surprised_mouth"
+        ])
     ]
 
     var body: some View {
@@ -41,8 +43,6 @@ struct ZundamonExpressionDebugView: View {
                     appliesExpressionMorphs: false,
                     manualMorphWeights: activeMorphWeights,
                     manualMorphScale: manualMorphScale,
-                    eyeDebugMode: eyeDebugMode,
-                    eyeDepthOffset: eyeDepthOffset,
                     status: $modelStatus
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -73,71 +73,19 @@ struct ZundamonExpressionDebugView: View {
                         }
                     }
 
-                    GroupBox("普通顔候補") {
-                        VStack(spacing: 12) {
-                            HStack(spacing: 12) {
-                                Button("候補 A") {
-                                    applyCandidate(["Fun": 0.25, "Blink": 0.18])
-                                }
-                                .buttonStyle(.bordered)
-
-                                Button("候補 B") {
-                                    applyCandidate(["Fun": 0.2, "なごみ目": 0.18])
-                                }
-                                .buttonStyle(.bordered)
-
-                                Button("候補 C") {
-                                    applyCandidate(["Fun": 0.2, "にっこり": 0.12])
-                                }
-                                .buttonStyle(.bordered)
-                            }
-                        }
-                    }
-
-                    GroupBox("Eye デバッグ") {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Picker("表示", selection: $eyeDebugMode) {
-                                ForEach(ZundamonEyeDebugMode.allCases) { mode in
-                                    Text(mode.rawValue).tag(mode)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text("モーフ倍率")
-                                    Spacer()
-                                    Text(String(format: "%.1f", Double(manualMorphScale)))
-                                        .foregroundStyle(.secondary)
-                                        .monospacedDigit()
-                                }
-                                Slider(
-                                    value: Binding(
-                                        get: { Double(manualMorphScale) },
-                                        set: { manualMorphScale = CGFloat($0) }
-                                    ),
-                                    in: 1...8,
-                                    step: 0.5
-                                )
-                            }
-
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text("Z オフセット")
-                                    Spacer()
-                                    Text(String(format: "%.3f", Double(eyeDepthOffset)))
-                                        .foregroundStyle(.secondary)
-                                        .monospacedDigit()
-                                }
-                                Slider(
-                                    value: Binding(
-                                        get: { Double(eyeDepthOffset) },
-                                        set: { eyeDepthOffset = CGFloat($0) }
-                                    ),
-                                    in: -0.08...0.08,
-                                    step: 0.001
-                                )
-                            }
+                    GroupBox("モーフ倍率") {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(String(format: "%.1f", Double(manualMorphScale)))
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                            Slider(
+                                value: Binding(
+                                    get: { Double(manualMorphScale) },
+                                    set: { manualMorphScale = CGFloat($0) }
+                                ),
+                                in: 1...8,
+                                step: 0.5
+                            )
                         }
                     }
 
@@ -147,8 +95,6 @@ struct ZundamonExpressionDebugView: View {
                             speaking = false
                             outputText = ""
                             manualMorphScale = 1
-                            eyeDebugMode = .normal
-                            eyeDepthOffset = 0
                         }
                         .buttonStyle(.bordered)
 
@@ -218,26 +164,12 @@ struct ZundamonExpressionDebugView: View {
         expression: \(expressionLabel)
         speaking: \(speaking)
         manualMorphScale: \(String(format: "%.1f", Double(manualMorphScale)))
-        eyeDebugMode: \(eyeDebugMode.rawValue)
-        eyeDepthOffset: \(String(format: "%.3f", Double(eyeDepthOffset)))
         morphs:
         \(morphText)
         """
     }
 
-    private func applyCandidate(_ weights: [String: CGFloat]) {
-        suppressNextExpressionSync = expression != .neutral
-        expression = .neutral
-        speaking = false
-        morphWeights = weights
-        outputText = ""
-    }
-
     private func syncSliders(with expression: ZundamonExpression) {
-        if suppressNextExpressionSync {
-            suppressNextExpressionSync = false
-            return
-        }
         morphWeights = expression.morphWeights
         outputText = ""
     }
