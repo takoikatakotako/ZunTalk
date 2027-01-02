@@ -7,7 +7,7 @@ struct ZundamonExpressionDebugView: View {
     @State private var expression: ZundamonExpression = .neutral
     @State private var speaking = false
     @State private var modelStatus: ZundamonModelStatus = .loading
-    @State private var morphWeights: [String: CGFloat] = [:]
+    @State private var morphWeights = ZundamonExpression.neutral.morphWeights
     @State private var outputText = ""
     @State private var manualMorphScale: CGFloat = 1
 
